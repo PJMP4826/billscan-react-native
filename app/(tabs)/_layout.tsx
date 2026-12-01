@@ -1,4 +1,5 @@
 import { AppHeader } from "@/components/AppHeader";
+import { DesktopSidebar } from "@/components/DesktopSidebar";
 import { FiscalInfoCaptureFlow } from "@/src/features/fiscal-info/components/FiscalInfoCaptureFlow";
 import { useFiscalInfoSetup } from "@/src/features/fiscal-info/application/useFiscalInfoSetup";
 import {
@@ -7,11 +8,17 @@ import {
 } from "@/src/features/fiscal-info/application/dates";
 import { useFiscalInfoFlow } from "@/src/features/fiscal-info/context/FiscalInfoFlowContext";
 import type { FiscalInfoPayload } from "@/src/features/fiscal-info/infrastructure/schemas/fiscal-info.schema";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { Tabs } from "expo-router";
 import React from "react";
-import { ColorValue, Pressable, View } from "react-native";
+import {
+  ColorValue,
+  Platform,
+  Pressable,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import Colors from "@/constants/Colors";
@@ -23,7 +30,6 @@ import { useAppToast } from "@/src/shared/components/AppToast";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
-type MaterialIconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 function IonIcon(props: { name: IoniconName; color: ColorValue }) {
   return <Ionicons size={24} style={{ marginBottom: -3 }} {...props} />;
@@ -31,6 +37,8 @@ function IonIcon(props: { name: IoniconName; color: ColorValue }) {
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === "web" && width >= 768;
   const { triggerCapture } = useCaptureContext();
   const {
     isOpen: isFiscalFlowOpen,
@@ -113,7 +121,19 @@ export default function TabLayout() {
   return (
     <>
       <Tabs
+        tabBar={
+          isDesktop
+            ? (props) => (
+                <DesktopSidebar
+                  {...props}
+                  onCameraPress={handleCameraPress}
+                  isDark={colorScheme === "dark"}
+                />
+              )
+            : undefined
+        }
         screenOptions={{
+          tabBarPosition: isDesktop ? "left" : "bottom",
           tabBarActiveTintColor:
             Colors[colorScheme === "dark" ? "dark" : "light"].tint,
           headerShown: true,
