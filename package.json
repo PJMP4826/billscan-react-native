@@ -8,6 +8,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
     "build-web": "npx expo export -p web && workbox generateSW workbox-config.js",
     "generate-sw": "workbox generateSW workbox-config.js",
     "dev-build-android": "pnpm dlx eas-cli build --profile development --platform android",
@@ -15,7 +16,10 @@
   },
   "dependencies": {
     "@clerk/expo": "^4.14.5",
-    "@dariyd/react-native-document-scanner": "^2.0.19",
+    "@clerk/expo-native-components": "^0.4.9",
+    "@config-plugins/react-native-blob-util": "^14.0.2",
+    "@config-plugins/react-native-pdf": "^14.0.2",
+    "@dariyd/react-native-document-scanner": "2.2.0",
     "@expo/html-elements": "^0.12.5",
     "@expo/vector-icons": "^15.0.3",
     "@gluestack-ui/core": "^5.0.0-alpha.0",
@@ -32,15 +36,19 @@
     "expo": "^57.0.24",
     "expo-auth-session": "~57.0.16",
     "expo-camera": "~57.0.5",
-    "expo-constants": "~57.0.19",
+    "expo-constants": "~57.0.25",
     "expo-crypto": "~57.0.4",
-    "expo-dev-client": "~57.0.19",
+    "expo-dev-client": "~57.0.22",
+    "expo-device": "~57.0.2",
     "expo-document-picker": "~57.0.3",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
     "expo-image-picker": "~57.0.19",
     "expo-linking": "~57.0.10",
+    "expo-notifications": "~57.0.26",
     "expo-router": "~57.0.22",
     "expo-secure-store": "~57.0.4",
+    "expo-sharing": "~57.0.26",
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
@@ -52,7 +60,9 @@
     "react-dom": "19.2.3",
     "react-hook-form": "^7.80.0",
     "react-native": "0.86.3",
+    "react-native-blob-util": "^1.1.1",
     "react-native-css": "3.1.0-rc.0",
+    "react-native-pdf": "^7.0.5",
     "react-native-purchases": "^11.0.0",
     "react-native-reanimated": "4.5.1",
     "react-native-safe-area-context": "~5.7.0",
@@ -76,10 +86,5 @@
     "workbox-cli": "7.4.1"
   },
   "private": true,
-  "overrides": {
-    "lightningcss": "1.30.1"
-  },
-  "resolutions": {
-    "lightningcss": "1.30.1"
-  }
+  "packageManager": "pnpm@12.16.1"
 }

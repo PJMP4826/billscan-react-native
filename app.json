@@ -4,7 +4,7 @@
     "slug": "billscan-react-native",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/billiscan-icon-512.png",
+    "icon": "./assets/icons/ios/AppIcon~ios-marketing.png",
     "scheme": "billscanreactnative",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -15,17 +15,22 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/billiscan-icon-512.png",
-        "backgroundColor": "#0c356a"
+        "foregroundImage": "./assets/icons/android/res/mipmap-xxxhdpi/ic_launcher_foreground.png",
+        "monochromeImage": "./assets/icons/android/res/mipmap-xxxhdpi/ic_launcher_monochrome.png",
+        "backgroundColor": "#275fa9"
       },
-      "permissions": ["android.permission.CAMERA", "com.android.vending.BILLING"],
+      "permissions": [
+        "android.permission.CAMERA",
+        "com.android.vending.BILLING"
+      ],
       "predictiveBackGestureEnabled": false,
-      "package": "com.billscan"
+      "package": "com.billscan",
+      "googleServicesFile": "./google-services.json"
     },
     "web": {
       "bundler": "metro",
       "output": "static",
-      "favicon": "./assets/images/billscan-logo.png"
+      "favicon": "./assets/icons/web/icon-192.png"
     },
     "plugins": [
       "expo-router",
@@ -48,7 +53,19 @@
           "cameraPermission": "BillScan utiliza la cámara para escanear tu constancia de situación fiscal."
         }
       ],
-      "expo-document-picker"
+      "expo-document-picker",
+      "@config-plugins/react-native-blob-util",
+      "@config-plugins/react-native-pdf",
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/icons/notification/notification-icon.png",
+          "color": "#275fa9",
+          "defaultChannel": "default"
+        }
+      ],
+      "@clerk/expo-native-components"
     ],
     "experiments": {
       "typedRoutes": true

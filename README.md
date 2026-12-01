@@ -18,13 +18,13 @@
 </p>
 
 <p align="center">
-  <a href="https://billscan-react-native.onrender.com/">
+  <a href="https://billscan.faustomendoza.tech/">
     <img src="https://img.shields.io/badge/%F0%9F%9A%80%20PROBAR%20LA%20LIVE%20DEMO-Abrir%20app%20web-2563EB?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Probar la Live Demo de BillScan" height="44" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://billscan-react-native.onrender.com/"><strong>Live Demo</strong></a> ·
+  <a href="https://billscan.faustomendoza.tech/"><strong>Live Demo</strong></a> ·
   <a href="#features">Features</a> ·
   <a href="#stack-tecnológico">Stack</a> ·
   <a href="#arquitectura">Arquitectura</a> ·
@@ -42,7 +42,7 @@ BillScan convierte los tickets del día a día en un historial ordenado y listo 
 Es una app construida con Expo para **Android, iOS y web**, pensada como proyecto de portfolio. Por defecto funciona con datos mock, así que puedes explorarla sin levantar un backend.
 
 > [!TIP]
-> **Live Demo:** [billscan-react-native.onrender.com](https://billscan-react-native.onrender.com/) — no requiere instalar nada. El primer acceso puede tardar unos segundos porque el hosting gratuito suspende el servicio tras un periodo de inactividad.
+> **Live Demo:** [billscan-react-native.onrender.com](https://billscan.faustomendoza.tech/) — no requiere instalar nada. El primer acceso puede tardar unos segundos porque el hosting gratuito suspende el servicio tras un periodo de inactividad.
 
 > [!NOTE]
 > Las capturas y el GIF usan datos, RFC y montos ficticios. No contienen información fiscal real.

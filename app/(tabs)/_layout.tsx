@@ -1,11 +1,24 @@
 import { AppHeader } from "@/components/AppHeader";
+import { DesktopSidebar } from "@/components/DesktopSidebar";
 import { FiscalInfoCaptureFlow } from "@/src/features/fiscal-info/components/FiscalInfoCaptureFlow";
 import { useFiscalInfoSetup } from "@/src/features/fiscal-info/application/useFiscalInfoSetup";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import {
+  normalizeIsoDate,
+  todayIsoDate,
+} from "@/src/features/fiscal-info/application/dates";
+import { useFiscalInfoFlow } from "@/src/features/fiscal-info/context/FiscalInfoFlowContext";
+import type { FiscalInfoPayload } from "@/src/features/fiscal-info/infrastructure/schemas/fiscal-info.schema";
+import { Ionicons } from "@expo/vector-icons";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
 import { Tabs } from "expo-router";
 import React from "react";
-import { ColorValue, Pressable, View } from "react-native";
+import {
+  ColorValue,
+  Platform,
+  Pressable,
+  useWindowDimensions,
+  View,
+} from "react-native";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import Colors from "@/constants/Colors";
@@ -13,10 +26,10 @@ import { CaptureBillingModal } from "@/src/features/capture/components/CaptureBi
 import { CaptureUploadResponseModal } from "@/src/features/capture/components/CaptureUploadResponseModal";
 import { WebCaptureModal } from "@/src/features/capture/components/WebCaptureModal";
 import { useCaptureContext } from "@/src/features/capture/context/CaptureContext";
+import { useAppToast } from "@/src/shared/components/AppToast";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 type IoniconName = React.ComponentProps<typeof Ionicons>["name"];
-type MaterialIconName = React.ComponentProps<typeof MaterialIcons>["name"];
 
 function IonIcon(props: { name: IoniconName; color: ColorValue }) {
   return <Ionicons size={24} style={{ marginBottom: -3 }} {...props} />;
@@ -24,15 +37,103 @@ function IonIcon(props: { name: IoniconName; color: ColorValue }) {
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
+  const { width } = useWindowDimensions();
+  const isDesktop = Platform.OS === "web" && width >= 768;
   const { triggerCapture } = useCaptureContext();
-  const { needsSetup, isLoading, submit, isSubmitting, submitSuccess } =
-    useFiscalInfoSetup();
+  const {
+    isOpen: isFiscalFlowOpen,
+    open: openFiscalFlow,
+    close: closeFiscalFlow,
+  } = useFiscalInfoFlow();
+  const {
+    needsSetup,
+    isLoading,
+    isFetching,
+    isError,
+    fiscalInfo,
+    refetch,
+    submit,
+    isSubmitting,
+  } = useFiscalInfoSetup({ onSuccess: closeFiscalFlow });
+  const appToast = useAppToast();
   const insets = useSafeAreaInsets();
+
+  const handleCameraPress = React.useCallback(async () => {
+    let currentFiscalInfo = fiscalInfo;
+
+    if (isLoading || isFetching || isError) {
+      const result = await refetch();
+      if (result.isError || result.data === undefined) {
+        appToast.showError(
+          "No se pudieron verificar tus datos fiscales",
+          "Intenta de nuevo.",
+        );
+        return;
+      }
+
+      currentFiscalInfo = result.data;
+    }
+
+    if (currentFiscalInfo === null) {
+      openFiscalFlow();
+      return;
+    }
+
+    if (currentFiscalInfo === undefined) {
+      appToast.showError(
+        "No se pudieron verificar tus datos fiscales",
+        "Intenta de nuevo.",
+      );
+      return;
+    }
+
+    await triggerCapture();
+  }, [
+    appToast,
+    fiscalInfo,
+    isError,
+    isFetching,
+    isLoading,
+    openFiscalFlow,
+    refetch,
+    triggerCapture,
+  ]);
+
+  const fiscalInfoInitialValues = React.useMemo<
+    Partial<FiscalInfoPayload> | undefined
+  >(() => {
+    if (!fiscalInfo) return undefined;
+
+    return {
+      rfc: fiscalInfo.rfc,
+      razon_social: fiscalInfo.razon_social,
+      email: fiscalInfo.email,
+      cp: fiscalInfo.cp,
+      address: fiscalInfo.address,
+      use_cfdi_code_default: fiscalInfo.use_cfdi_default,
+      regimenes: fiscalInfo.regimenes.map((regimen) => ({
+        code: regimen.code,
+        fecha_alta_sat: normalizeIsoDate(regimen.fecha_alta) || todayIsoDate(),
+      })),
+    };
+  }, [fiscalInfo]);
 
   return (
     <>
       <Tabs
+        tabBar={
+          isDesktop
+            ? (props) => (
+                <DesktopSidebar
+                  {...props}
+                  onCameraPress={handleCameraPress}
+                  isDark={colorScheme === "dark"}
+                />
+              )
+            : undefined
+        }
         screenOptions={{
+          tabBarPosition: isDesktop ? "left" : "bottom",
           tabBarActiveTintColor:
             Colors[colorScheme === "dark" ? "dark" : "light"].tint,
           headerShown: true,
@@ -79,7 +180,7 @@ export default function TabLayout() {
             tabBarLabel: () => null,
             tabBarButton: () => (
               <Pressable
-                onPress={triggerCapture}
+                onPress={handleCameraPress}
                 style={{
                   flex: 1,
                   justifyContent: "center",
@@ -127,9 +228,13 @@ export default function TabLayout() {
       <CaptureBillingModal />
       <CaptureUploadResponseModal />
       <FiscalInfoCaptureFlow
-        visible={needsSetup && !isLoading}
+        visible={isFiscalFlowOpen}
+        mode={needsSetup ? "setup" : "update"}
+        initialValues={needsSetup ? undefined : fiscalInfoInitialValues}
         onManualSubmit={submit}
         isManualSubmitting={isSubmitting}
+        onClose={closeFiscalFlow}
+        onSuccess={closeFiscalFlow}
       />
     </>
   );
