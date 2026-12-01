@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Image, Pressable, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Image, Platform, Pressable, TextInput, View } from 'react-native';
 import { useAuth, useUser } from '@clerk/expo';
 import * as ImagePicker from 'expo-image-picker';
 import {
@@ -96,7 +96,12 @@ export function ProfileDrawer({
   };
 
   return (
-    <Drawer isOpen={isOpen} onClose={onClose} size={size} anchor={anchor}>
+    <Drawer 
+      isOpen={isOpen} onClose={onClose}
+      {...(Platform.OS === "web" 
+        ? { size: "md", anchor: "right" } 
+        : { size, anchor })
+      }>
       <DrawerBackdrop />
       <DrawerContent className="pt-safe">
         <DrawerHeader>
