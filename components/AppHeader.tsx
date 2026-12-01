@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Heading } from "./ui/heading";
 import { useUser } from "@clerk/expo";
-import { Pressable } from "react-native";
+import { Pressable, Platform } from "react-native";
 import { useState } from "react";
 import { ProfileDrawer } from "@/src/features/auth/components/ProfileDrawer";
 
@@ -34,7 +34,10 @@ export const AppHeader = () => {
             BillScan
           </Text> */}
 
-        <Heading className="text-white text-[22px] font-normal text-center px-5">
+        <Heading
+          className={`text-white text-[22px] ${
+            Platform.OS === "web" ? "font-bold" : "font-normal"
+          } text-center px-5`}>
           BillScan
         </Heading>
 
