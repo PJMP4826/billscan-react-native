@@ -9,7 +9,7 @@ import { Stack, useRouter, useSegments } from "expo-router";
 import Head from "expo-router/head";
 import * as SplashScreen from "expo-splash-screen";
 import * as WebBrowser from "expo-web-browser";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import "react-native-reanimated";
 import "@/src/features/notifications/infrastructure/handlers/notifications-handler";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -17,6 +17,11 @@ import { queryClient } from "@/src/shared/infrastructure/query/query-client";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import { ServiceWorkerUpdatePrompt } from "@/components/ServiceWorkerUpdatePrompt";
+import {
+  readAuthSnapshot,
+  saveAuthSnapshot,
+} from "@/src/features/auth/infrastructure/offline-auth-snapshot";
+import { useIsOnline } from "@/src/shared/hooks/useIsOnline";
 import { ClerkProvider, useAuth } from "@clerk/expo";
 import { tokenCache } from "@clerk/expo/token-cache";
 import { ActivityIndicator, View } from "react-native";
@@ -80,7 +85,10 @@ function RootLayoutNav() {
 
   return (
     <SafeAreaProvider>
-      <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
+      <ClerkProvider
+        publishableKey={publishableKey}
+        tokenCache={tokenCache}
+        prefetchUI={false}>
         <GluestackUIProvider mode="light">
           <QueryClientProvider client={queryClient}>
             <ThemeProvider
@@ -131,10 +139,15 @@ function RootLayoutNav() {
   );
 }
 
+const OFFLINE_AUTH_LOAD_TIMEOUT_MS = 8000;
+
 function AuthGate({ children }: { children: ReactNode }) {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
+  const isOnline = useIsOnline();
   const segments = useSegments();
   const router = useRouter();
+  const [fallbackSignedIn, setFallbackSignedIn] = useState<boolean | null>(null);
+  const [hasLoadTimedOut, setHasLoadTimedOut] = useState(false);
 
   const isAuthRoute =
     segments[0] === "login" ||
@@ -144,14 +157,55 @@ function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLoaded) return;
 
-    if (!isSignedIn && !isAuthRoute) {
+    saveAuthSnapshot({ signedIn: isSignedIn === true, userId: userId ?? null });
+  }, [isLoaded, isSignedIn, userId]);
+
+  useEffect(() => {
+    if (isLoaded) {
+      setHasLoadTimedOut(false);
+      return;
+    }
+
+    if (!isOnline) {
+      setHasLoadTimedOut(true);
+      return;
+    }
+
+    const timeout = setTimeout(
+      () => setHasLoadTimedOut(true),
+      OFFLINE_AUTH_LOAD_TIMEOUT_MS,
+    );
+
+    return () => clearTimeout(timeout);
+  }, [isLoaded, isOnline]);
+
+  const usingFallback = !isLoaded && hasLoadTimedOut;
+
+  useEffect(() => {
+    if (!usingFallback) {
+      setFallbackSignedIn(null);
+      return;
+    }
+
+    setFallbackSignedIn(readAuthSnapshot()?.signedIn ?? false);
+  }, [usingFallback]);
+
+  const isReady = isLoaded || (usingFallback && fallbackSignedIn !== null);
+  const effectiveSignedIn = isLoaded
+    ? isSignedIn === true
+    : fallbackSignedIn === true;
+
+  useEffect(() => {
+    if (!isReady) return;
+
+    if (!effectiveSignedIn && !isAuthRoute) {
       router.replace("/login");
-    } else if (isSignedIn && isAuthRoute) {
+    } else if (effectiveSignedIn && isAuthRoute) {
       router.replace("/(tabs)");
     }
-  }, [isLoaded, isSignedIn, isAuthRoute, router]);
+  }, [isReady, effectiveSignedIn, isAuthRoute, router]);
 
-  if (!isLoaded) {
+  if (!isReady) {
     return (
       <View className="flex-1 items-center justify-center bg-[#275fa9]">
         <ActivityIndicator size="large" color="#ffffff" />
