@@ -3,6 +3,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useReceiptDetail } from "@/src/features/receipts/application/useReceiptDetail";
 import { ReceiptContextNotes } from "@/src/features/receipts/components/detail/ReceiptContextNotes";
+import { ReceiptBillingErrorNotes } from "@/src/features/receipts/components/detail/ReceiptBillingErrorNotes";
 import { ReceiptHero } from "@/src/features/receipts/components/detail/ReceiptHero";
 import { ReceiptImageBanner } from "@/src/features/receipts/components/detail/ReceiptImageBanner";
 import { ReceiptItemsList } from "@/src/features/receipts/components/detail/ReceiptItemsList";
@@ -10,6 +11,7 @@ import { ReceiptTransactionData } from "@/src/features/receipts/components/detai
 import { ImageViewerModal } from "@/src/shared/components/ImageViewerModal";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
+import { ReceiptStatus } from "@/src/features/receipts/domain/enums/receipt-status.enum";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -117,6 +119,14 @@ export function ReceiptDetailScreen({ receiptUuid }: ReceiptDetailScreenProps) {
           />
 
           <ReceiptContextNotes notes={detail.contextNotes} />
+
+          {detail.billingStatus === ReceiptStatus.FAILED &&
+            detail.billingErrorMessage !== null && (
+              <ReceiptBillingErrorNotes
+                notes={detail.billingErrorMessage}
+                merchantName={hero.merchantName}
+              />
+            )}
         </VStack>
       </ScrollView>
 

@@ -10,6 +10,7 @@ import type {
   SatPaymentMethodCode,
   SatPaymentMethodDescription,
 } from "@/src/features/receipts/domain/enums/sat-payment-method-code.enum";
+import type { ReceiptStatus } from "@/src/features/receipts/domain/enums/receipt-status.enum";
 
 /* ══════════════════════════════════════════════════════════════════════════
  * Contrato crudo de la API (snake_case) para GET /receipts/:receiptUuid
@@ -84,6 +85,8 @@ export interface ReceiptDetailApiItem {
   context_notes?: string | null;
   extra_metadata?: Record<string, string> | null;
   file_url?: string | null;
+  billing_status: string;
+  billing_error_message: string | null;
 }
 
 export interface ReceiptDetailResponse {
@@ -184,6 +187,8 @@ export const mapReceiptDetailApiItemToDto = (
   contextNotes: item.context_notes ?? null,
   extraMetadata: item.extra_metadata ?? null,
   fileUrl: item.file_url ?? "",
+  billingStatus: item.billing_status as ReceiptStatus,
+  billingErrorMessage: item.billing_error_message,
 });
 
 export const mapReceiptDetailResponseToDto = (
