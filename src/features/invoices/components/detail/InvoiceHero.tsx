@@ -26,7 +26,7 @@ export function InvoiceHero({ hero }: InvoiceHeroProps) {
       {/* Nombre / razón social del emisor */}
       <HStack className="flex-row items-center justify-center gap-1.5 px-4">
         <Heading className="text-xl font-bold text-slate-900" isTruncated>
-          {hero.issuerName}
+          {hero.issuerName} {" "}
         </Heading>
       </HStack>
 
