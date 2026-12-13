@@ -28,11 +28,6 @@ export function RecentActivityList() {
           <Heading className="text-[22px] font-semibold tracking-tight text-slate-900">
             Actividad Reciente
           </Heading>
-          <Pressable hitSlop={10}>
-            <Text className="text-sm font-semibold text-[#1E40AF]">
-              Ver todo
-            </Text>
-          </Pressable>
         </View>
 
         {/* Scroll interno para la lista vertical */}
@@ -109,12 +104,6 @@ export function RecentActivityList() {
                     <Text className="text-[16px] font-bold tracking-tight text-slate-900">
                       {item.totalLabel}
                     </Text>
-
-                    <View className="rounded bg-[#EFF6FF] px-2 py-0.5">
-                      <Text className="text-[11px] font-semibold text-[#2563EB]">
-                        Listo para Facturar
-                      </Text>
-                    </View>
                   </View>
                 </View>
               );
