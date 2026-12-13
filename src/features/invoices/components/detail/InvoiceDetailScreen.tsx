@@ -3,6 +3,7 @@ import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import type { InvoiceConceptoViewModel } from "@/src/features/invoices/application/useInvoiceDetail";
 import { useInvoiceDetail } from "@/src/features/invoices/application/useInvoiceDetail";
+import { useShareInvoicePdf } from "@/src/features/invoices/application/useShareInvoicePdf";
 import { useShareInvoiceXml } from "@/src/features/invoices/application/useShareInvoiceXml";
 import { InvoiceActions } from "@/src/features/invoices/components/detail/InvoiceActions";
 import { InvoiceConceptDetailSheet } from "@/src/features/invoices/components/detail/InvoiceConceptDetailSheet";
@@ -41,7 +42,8 @@ export function InvoiceDetailScreen({ receiptUuid }: InvoiceDetailScreenProps) {
   const [isSheetOpen, setIsSheetOpen] = useState(false);
   const [pdfUri, setPdfUri] = useState<string | null>(null);
 
-  const { isSharing, share } = useShareInvoiceXml();
+  const { isSharing: isSharingXml, share: shareXml } = useShareInvoiceXml();
+  const { isSharing: isSharingPdf, share: sharePdf } = useShareInvoicePdf();
   const appToast = useAppToast();
 
   /* ── Estados de carga / error ─────────────────────────────────────────── */
@@ -86,8 +88,19 @@ export function InvoiceDetailScreen({ receiptUuid }: InvoiceDetailScreenProps) {
     setIsSheetOpen(false);
   };
 
+  const handleSharePdf = async () => {
+    const result = await sharePdf(detail.pdfUrl, detail.receiptUuid);
+
+    if (!result.success) {
+      appToast.showError(
+        "No se pudo compartir el PDF",
+        result.error ?? "Intenta nuevamente.",
+      );
+    }
+  };
+
   const handleShareXml = async () => {
-    const result = await share(detail.xmlUrl, detail.receiptUuid);
+    const result = await shareXml(detail.xmlUrl, detail.receiptUuid);
 
     if (!result.success) {
       appToast.showError(
@@ -120,8 +133,10 @@ export function InvoiceDetailScreen({ receiptUuid }: InvoiceDetailScreenProps) {
               // }
               setPdfUri(detail.pdfUrl);
             }}
+            onPressSharePdf={() => void handleSharePdf()}
             onPressShareXml={() => void handleShareXml()}
-            isSharing={isSharing}
+            isSharingPdf={isSharingPdf}
+            isSharingXml={isSharingXml}
           />
 
           <InvoiceFiscalData fiscal={viewModel.fiscal} />

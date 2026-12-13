@@ -7,28 +7,15 @@ import type {
   InvoiceXmlShareOptions,
   InvoiceXmlSharePort,
 } from "@/src/features/invoices/domain/ports/invoice-xml-share.port";
+import { sanitizeFileName } from "@/src/utils/file-name";
 import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
-
-const DEFAULT_FILE_NAME = "cfdi";
 
 const SHARE_OPTIONS = {
   mimeType: "application/xml",
   UTI: "public.xml",
   dialogTitle: "Compartir XML del CFDI",
 } as const;
-
-/** Deja solo caracteres seguros para nombrar un archivo. */
-export const sanitizeFileName = (value: string): string => {
-  const sanitized = value
-    .trim()
-    .replace(/[^A-Za-z0-9._-]/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/^[.-]+/, "")
-    .replace(/[.-]+$/, "");
-
-  return sanitized || DEFAULT_FILE_NAME;
-};
 
 export const buildXmlFileName = (receiptUuid: string): string =>
   `cfdi-${sanitizeFileName(receiptUuid)}.xml`;
