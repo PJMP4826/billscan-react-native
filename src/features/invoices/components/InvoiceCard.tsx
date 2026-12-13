@@ -58,11 +58,6 @@ export function InvoiceCard({ invoice, onPressDetail }: InvoiceCardProps) {
               </Text>
             </View>
           </View>
-
-          {/* Kebab: reservado para acciones futuras (descargar, compartir, etc.) */}
-          <View className="h-8 w-8 shrink-0 items-center justify-center">
-            <Ionicons name="ellipsis-vertical" size={18} color="#64748b" />
-          </View>
         </View>
 
         {/* Fila media: folio del CFDI */}
