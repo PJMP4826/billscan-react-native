@@ -4,7 +4,7 @@ import type { CsfFile } from "@/src/features/fiscal-info/domain/value_objects/cs
 import { createCsfFileCaptureService } from "@/src/features/fiscal-info/infrastructure/factories/csf-capture-service.factory";
 import { useCreateFiscalInfoFromCsf } from "@/src/features/fiscal-info/infrastructure/repositories/fiscal-info.repository";
 import { getApiErrorMessage } from "@/src/shared/infrastructure/adapters/http-client";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 
 interface UseFiscalInfoCsfOptions {
   onSuccess?: () => void;
@@ -59,6 +59,11 @@ export function useFiscalInfoCsf(options?: UseFiscalInfoCsfOptions) {
     });
   };
 
+  const hydrate = useCallback((nextFile: CsfFile) => {
+    setFile(nextFile);
+    setCaptureError(null);
+  }, []);
+
   const reset = () => {
     setFile(null);
     setCaptureError(null);
@@ -70,6 +75,7 @@ export function useFiscalInfoCsf(options?: UseFiscalInfoCsfOptions) {
     isCapturing,
     captureError,
     capture,
+    hydrate,
     submit,
     isSubmitting: mutation.isPending,
     submitError: mutation.error

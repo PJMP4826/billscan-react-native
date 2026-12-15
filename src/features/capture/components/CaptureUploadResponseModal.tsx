@@ -177,16 +177,13 @@ export function CaptureUploadResponseModal() {
   const title = submissionResponse.title ?? "Resultado de la solicitud";
   const isAccepted = submissionResponse.status === 202;
 
-  const handlePrimaryAction = () => {
+  const handleRetry = () => {
     closeResponseModal();
-
-    if (!isAccepted) {
-      setBillingModalVisible(true);
-    }
+    setBillingModalVisible(true);
   };
 
   return (
-    <AlertDialog isOpen={responseModalVisible} onClose={handlePrimaryAction}>
+    <AlertDialog isOpen={responseModalVisible} onClose={closeResponseModal}>
       <AlertDialogBackdrop className="bg-black/50" />
       <AlertDialogContent
         className={`w-[92%] max-w-105 overflow-hidden rounded-3xl px-0 py-0 ${tone.container} ${tone.borderColor}`}>
@@ -213,7 +210,7 @@ export function CaptureUploadResponseModal() {
           {!isAccepted ? (
             <Button
               className="w-full flex-row items-center justify-center gap-2 bg-white data-[hover=true]:bg-slate-50"
-              onPress={handlePrimaryAction}>
+              onPress={handleRetry}>
               <Ionicons name="refresh-outline" size={20} color="#1E40AF" />
               <ButtonText className="text-[#1E40AF]">Reintentar</ButtonText>
             </Button>

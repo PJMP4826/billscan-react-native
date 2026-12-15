@@ -13,6 +13,7 @@ import { VStack } from "@/components/ui/vstack";
 import { CaptureBillingSheet } from "@/src/features/capture/components/CaptureBillingSheet";
 import { useCaptureContext } from "@/src/features/capture/context/CaptureContext";
 import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useState } from "react";
 
 export function CaptureBillingModal() {
   const {
@@ -24,6 +25,11 @@ export function CaptureBillingModal() {
     images,
     isSubmitting,
   } = useCaptureContext();
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+  }, []);
 
   const onClose = () => {
     setBillingModalVisible(false);
@@ -36,7 +42,9 @@ export function CaptureBillingModal() {
 
   return (
     <>
-      <Modal isOpen={billingModalVisible} onRequestClose={onClose}>
+      <Modal
+        isOpen={hasMounted && billingModalVisible}
+        onClose={onClose}>
       <ModalBackdrop />
       <ModalContent className="w-[92%] max-w-105 rounded-3xl px-0 py-0 overflow-hidden">
         <ModalHeader className="px-6 pt-6">

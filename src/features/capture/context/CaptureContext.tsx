@@ -13,8 +13,24 @@ import {
   useFiscalInfoQuery,
   useFiscalRegimensQuery,
 } from "@/src/features/fiscal-info/infrastructure/repositories/fiscal-info.repository";
+import {
+  clearPendingScan,
+  getScanSession,
+  readPendingScanMarker,
+  SCAN_RECOVERY_TIMEOUT_MS,
+  waitForPendingScanResult,
+} from "@/src/features/capture/infrastructure/services/pending-scan.store";
+import { toCapturedImages } from "@/src/features/capture/infrastructure/services/native-scanner.service";
+import { useAppToast } from "@/src/shared/components/AppToast";
 import { CaptureImageError } from "@/src/shared/errors/CaptureImageError";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Platform } from "react-native";
 
 interface BillingSelection {
@@ -57,7 +73,7 @@ interface CaptureContextValue {
 const CaptureContext = createContext<CaptureContextValue | null>(null);
 
 export function CaptureProvider({ children }: { children: ReactNode }) {
-  const { images, isCapturing, error, capture, reset } = useCapture();
+  const { images, isCapturing, error, capture, hydrate, reset } = useCapture();
   const [webModalVisible, setWebModalVisible] = useState(false);
   const [billingModalVisible, setBillingModalVisible] = useState(false);
   const [billingSheetVisible, setBillingSheetVisible] = useState(false);
@@ -73,6 +89,64 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
   const { submit: uploadImages, isSubmitting } = useReceiptSubmit();
   const { data: fiscalInfo } = useFiscalInfoQuery();
   const { data: regimens } = useFiscalRegimensQuery();
+
+  const appToast = useAppToast();
+  const hydrateRef = useRef(hydrate);
+  hydrateRef.current = hydrate;
+  const appToastRef = useRef(appToast);
+  appToastRef.current = appToast;
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+
+    let cancelled = false;
+    const session = getScanSession();
+    const marker = readPendingScanMarker();
+
+    if (!marker || marker.flow !== "capture") return;
+
+    const recover = async () => {
+      const result = await waitForPendingScanResult(
+        SCAN_RECOVERY_TIMEOUT_MS,
+        () => !cancelled && getScanSession() === session,
+      );
+
+      if (cancelled || getScanSession() !== session) return;
+
+      clearPendingScan();
+
+      if (result?.error) {
+        appToastRef.current.showError(
+          "No se pudo completar el escaneo",
+          result.errorMessage ?? "Intenta de nuevo.",
+        );
+        return;
+      }
+
+      const recoveredImages = toCapturedImages(result?.images);
+
+      if (recoveredImages.length === 0) {
+        appToastRef.current.showWarning(
+          "El escaneo no se completó",
+          "Vuelve a intentarlo.",
+        );
+        return;
+      }
+
+      hydrateRef.current(recoveredImages);
+      setBillingModalVisible(true);
+      appToastRef.current.showSuccess(
+        "Recuperamos tu escaneo",
+        "Puedes continuar donde lo dejaste.",
+      );
+    };
+
+    void recover();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openBillingOptions = () => {
     if (images.length === 0) return;
@@ -91,9 +165,18 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
 
   const triggerCapture = async () => {
     if (Platform.OS === "android") {
-      const capturedImages = await capture();
-      if (capturedImages.length > 0) {
-        setBillingModalVisible(true);
+      try {
+        const capturedImages = await capture();
+        if (capturedImages.length > 0) {
+          setBillingModalVisible(true);
+        }
+      } catch (err) {
+        appToast.showError(
+          "No se pudo escanear",
+          err instanceof Error && err.message
+            ? err.message
+            : "Intenta de nuevo.",
+        );
       }
     } else {
       setWebModalVisible(true);
@@ -102,9 +185,18 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
 
   const captureFromWeb = async (source: CaptureWebSource) => {
     setWebModalVisible(false);
-    const capturedImages = await capture(source);
-    if (capturedImages.length > 0) {
-      setBillingModalVisible(true);
+    try {
+      const capturedImages = await capture(source);
+      if (capturedImages.length > 0) {
+        setBillingModalVisible(true);
+      }
+    } catch (err) {
+      appToast.showError(
+        "No se pudo capturar la imagen",
+        err instanceof Error && err.message
+          ? err.message
+          : "Intenta de nuevo.",
+      );
     }
   };
 

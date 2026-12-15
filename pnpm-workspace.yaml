@@ -2,6 +2,7 @@ allowBuilds:
   '@tailwindcss/oxide': true
   browser-tabs-lock: true
   core-js: true
+  '@dariyd/react-native-document-scanner@https://codeload.github.com/PJMP4826/react-native-document-scanner/tar.gz/0b70f2a9ea93b386b29a512545d027dbe3639747': true
 
 nodeLinker: hoisted
 

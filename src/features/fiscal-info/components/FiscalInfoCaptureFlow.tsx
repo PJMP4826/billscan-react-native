@@ -2,9 +2,18 @@ import { useFiscalInfoCsf } from "@/src/features/fiscal-info/application/useFisc
 import { FiscalInfoCsfConfirmModal } from "@/src/features/fiscal-info/components/FiscalInfoCsfConfirmModal";
 import { FiscalInfoSetupModal } from "@/src/features/fiscal-info/components/FiscalInfoSetupModal";
 import { FiscalInfoSourceModal } from "@/src/features/fiscal-info/components/FiscalInfoSourceModal";
+import { useFiscalInfoFlow } from "@/src/features/fiscal-info/context/FiscalInfoFlowContext";
 import { CsfCaptureSource } from "@/src/features/fiscal-info/domain/enums/csf-capture-source.enum";
 import { InvoiceUse } from "@/src/features/fiscal-info/domain/enums/invoice-use.enum";
 import type { FiscalInfoPayload } from "@/src/features/fiscal-info/infrastructure/schemas/fiscal-info.schema";
+import { toCsfFile } from "@/src/features/fiscal-info/infrastructure/services/csf-native-scanner.service";
+import {
+  clearPendingScan,
+  getScanSession,
+  readPendingScanMarker,
+  SCAN_RECOVERY_TIMEOUT_MS,
+  waitForPendingScanResult,
+} from "@/src/features/capture/infrastructure/services/pending-scan.store";
 import { useAppToast } from "@/src/shared/components/AppToast";
 import { getApiErrorMessage } from "@/src/shared/infrastructure/adapters/http-client";
 import { useEffect, useRef, useState } from "react";
@@ -45,12 +54,14 @@ export function FiscalInfoCaptureFlow({
     description?: string;
   } | null>(null);
   const appToast = useAppToast();
+  const { open: openFiscalFlow } = useFiscalInfoFlow();
 
   const {
     file,
     isCapturing,
     captureError,
     capture,
+    hydrate,
     submit,
     isSubmitting,
     submitError,
@@ -59,10 +70,77 @@ export function FiscalInfoCaptureFlow({
 
   const resetRef = useRef(reset);
   resetRef.current = reset;
+  const hydrateRef = useRef(hydrate);
+  hydrateRef.current = hydrate;
+  const appToastRef = useRef(appToast);
+  appToastRef.current = appToast;
+  const recoveredCsfRef = useRef(false);
+
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+
+    let cancelled = false;
+    const session = getScanSession();
+    const marker = readPendingScanMarker();
+
+    if (!marker || marker.flow !== "csf") return;
+
+    const recover = async () => {
+      const result = await waitForPendingScanResult(
+        SCAN_RECOVERY_TIMEOUT_MS,
+        () => !cancelled && getScanSession() === session,
+      );
+
+      if (cancelled || getScanSession() !== session) return;
+
+      clearPendingScan();
+
+      if (result?.error) {
+        appToastRef.current.showError(
+          "No se pudo completar el escaneo",
+          result.errorMessage ?? "Intenta de nuevo.",
+        );
+        return;
+      }
+
+      const recoveredFile = toCsfFile(result?.images?.[0]);
+
+      if (!recoveredFile) {
+        appToastRef.current.showWarning(
+          "El escaneo no se completó",
+          "Vuelve a intentarlo.",
+        );
+        return;
+      }
+
+      hydrateRef.current(recoveredFile);
+      recoveredCsfRef.current = true;
+      openFiscalFlow();
+      appToastRef.current.showSuccess(
+        "Recuperamos tu constancia fiscal",
+        "Revisa los datos antes de continuar.",
+      );
+    };
+
+    void recover();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [openFiscalFlow]);
 
   // Al abrir el flujo siempre se inicia en el selector de método.
   useEffect(() => {
     if (!visible) return;
+
+    if (recoveredCsfRef.current) {
+      recoveredCsfRef.current = false;
+      setStep("confirm");
+      setHasCompleted(false);
+      setPendingSuccessToast(null);
+      return;
+    }
+
     setStep("source");
     setHasCompleted(false);
     setPendingSuccessToast(null);

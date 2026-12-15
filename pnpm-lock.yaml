@@ -184,8 +184,8 @@ importers:
         specifier: ^14.0.2
         version: 14.0.2(expo@57.0.24)
       '@dariyd/react-native-document-scanner':
-        specifier: 2.2.0
-        version: 2.2.0(react-native@0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)
+        specifier: git+https://github.com/PJMP4826/react-native-document-scanner#0b70f2a9ea93b386b29a512545d027dbe3639747
+        version: https://codeload.github.com/PJMP4826/react-native-document-scanner/tar.gz/0b70f2a9ea93b386b29a512545d027dbe3639747(react-native@0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)
       '@expo/html-elements':
         specifier: ^0.12.5
         version: 0.12.5
@@ -1099,8 +1099,9 @@ packages:
     peerDependencies:
       expo: '>=56'
 
-  '@dariyd/react-native-document-scanner@2.2.0':
-    resolution: {integrity: sha512-e14FNCrD88b0tTJ407x3QM7ZZNsXvJxw8ZPBdMCVhhOReCJ6MmLO/+CIadXWMyq/RoSZi5OVCcvRYo1oHoNX1Q==}
+  '@dariyd/react-native-document-scanner@https://codeload.github.com/PJMP4826/react-native-document-scanner/tar.gz/0b70f2a9ea93b386b29a512545d027dbe3639747':
+    resolution: {gitHosted: true, integrity: sha512-SyDbwdf58riRV8E4TfQ+j41B1e2SgQWoKsXSFX2Hcv84c7H7jciiBLJnv2FdCmG5YGG9wIf3lhPoPX9QYlM0MQ==, tarball: https://codeload.github.com/PJMP4826/react-native-document-scanner/tar.gz/0b70f2a9ea93b386b29a512545d027dbe3639747}
+    version: 2.2.0
     peerDependencies:
       react: '>=18.2.0'
       react-native: '>=0.77.3'
@@ -6759,7 +6760,7 @@ snapshots:
     dependencies:
       expo: 57.0.24(@babel/core@7.29.7(supports-color@8.1.1))(@expo/metro-runtime@57.0.16)(expo-router@57.0.22)(react-dom@19.2.3(react@19.2.3))(react-native-web@0.21.2(react-dom@19.2.3(react@19.2.3))(react@19.2.3))(react-native-worklets@0.10.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1))(react-native@0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)(supports-color@8.1.1)(typescript@6.0.3)
 
-  '@dariyd/react-native-document-scanner@2.2.0(react-native@0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)':
+  '@dariyd/react-native-document-scanner@https://codeload.github.com/PJMP4826/react-native-document-scanner/tar.gz/0b70f2a9ea93b386b29a512545d027dbe3639747(react-native@0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1))(react@19.2.3)':
     dependencies:
       react: 19.2.3
       react-native: 0.86.3(@babel/core@7.29.7(supports-color@8.1.1))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.2.18)(react@19.2.3)(supports-color@8.1.1)
