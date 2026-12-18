@@ -17,6 +17,7 @@ import { queryClient } from "@/src/shared/infrastructure/query/query-client";
 
 import { useColorScheme } from "@/components/useColorScheme";
 import { ServiceWorkerUpdatePrompt } from "@/components/ServiceWorkerUpdatePrompt";
+import { ExpoUpdatePrompt } from "@/components/ExpoUpdatePrompt";
 import {
   readAuthSnapshot,
   saveAuthSnapshot,
@@ -135,6 +136,7 @@ function RootLayoutNav() {
         </GluestackUIProvider>
       </ClerkProvider>
       <ServiceWorkerUpdatePrompt />
+      <ExpoUpdatePrompt />
     </SafeAreaProvider>
   );
 }

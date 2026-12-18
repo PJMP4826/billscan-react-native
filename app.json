@@ -3,6 +3,13 @@
     "name": "BillScan",
     "slug": "billscan-react-native",
     "version": "1.0.0",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d1681a7a-3444-45ed-92e2-3cbcef5259ea",
+      "checkAutomatically": "NEVER"
+    },
     "orientation": "portrait",
     "icon": "./assets/icons/ios/AppIcon~ios-marketing.png",
     "scheme": "billscanreactnative",
