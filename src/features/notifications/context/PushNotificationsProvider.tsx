@@ -92,7 +92,7 @@ export function PushNotificationsProvider({
         await notifications.ensureChannel();
 
         let status = await notifications.getPermissionStatus();
-        if (status === PushPermissionStatus.UNDETERMINED) {
+        if (status !== PushPermissionStatus.GRANTED) {
           status = await notifications.requestPermission();
         }
 
