@@ -2,12 +2,15 @@ import { Button, ButtonText } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { VStack } from "@/components/ui/vstack";
 import { useReceiptDetail } from "@/src/features/receipts/application/useReceiptDetail";
+import { useShareReceiptImage } from "@/src/features/receipts/application/useShareReceiptImage";
 import { ReceiptContextNotes } from "@/src/features/receipts/components/detail/ReceiptContextNotes";
 import { ReceiptBillingErrorNotes } from "@/src/features/receipts/components/detail/ReceiptBillingErrorNotes";
 import { ReceiptHero } from "@/src/features/receipts/components/detail/ReceiptHero";
+import { ReceiptImageActions } from "@/src/features/receipts/components/detail/ReceiptImageActions";
 import { ReceiptImageBanner } from "@/src/features/receipts/components/detail/ReceiptImageBanner";
 import { ReceiptItemsList } from "@/src/features/receipts/components/detail/ReceiptItemsList";
 import { ReceiptTransactionData } from "@/src/features/receipts/components/detail/ReceiptTransactionData";
+import { useAppToast } from "@/src/shared/components/AppToast";
 import { ImageViewerModal } from "@/src/shared/components/ImageViewerModal";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
@@ -42,6 +45,10 @@ export function ReceiptDetailScreen({ receiptUuid }: ReceiptDetailScreenProps) {
 
   const [selectedImage, setSelectedImage] =
     useState<ImageSourcePropType | null>(null);
+
+  const { isSharing: isSharingImage, share: shareImage } =
+    useShareReceiptImage();
+  const appToast = useAppToast();
 
   const imageSource: ImageSourcePropType = useMemo(
     () => (detail?.fileUrl ? { uri: detail.fileUrl } : DEFAULT_RECEIPT_IMAGE),
@@ -84,6 +91,17 @@ export function ReceiptDetailScreen({ receiptUuid }: ReceiptDetailScreenProps) {
 
   /* ── Contenido ────────────────────────────────────────────────────────── */
 
+  const handleShareImage = async () => {
+    const result = await shareImage(detail.fileUrl, detail.receiptUuid);
+
+    if (!result.success) {
+      appToast.showError(
+        "No se pudo descargar el ticket",
+        result.error ?? "Intenta nuevamente.",
+      );
+    }
+  };
+
   return (
     <>
       <ScrollView
@@ -103,6 +121,12 @@ export function ReceiptDetailScreen({ receiptUuid }: ReceiptDetailScreenProps) {
           <ReceiptImageBanner
             fileUrl={detail.fileUrl}
             onPress={() => setSelectedImage(imageSource)}
+          />
+
+          <ReceiptImageActions
+            fileUrl={detail.fileUrl}
+            onPressDownload={() => void handleShareImage()}
+            isDownloading={isSharingImage}
           />
 
           <ReceiptItemsList

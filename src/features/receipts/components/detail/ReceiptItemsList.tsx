@@ -64,7 +64,7 @@ export function ReceiptItemsList({
           <VStack className="w-full gap-4">
             {items.map((item, index) => (
               <ReceiptItemRow
-                key={`${item.description}-${item.sku ?? index}`}
+                key={`${item.description}-${item.sku ?? "sin-sku"}-${index}`}
                 item={item}
               />
             ))}
