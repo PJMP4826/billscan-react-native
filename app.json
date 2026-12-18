@@ -72,7 +72,8 @@
           "defaultChannel": "default"
         }
       ],
-      "@clerk/expo-native-components"
+      "@clerk/expo-native-components",
+      ["@stripe/stripe-react-native", { "enableGooglePay": false }]
     ],
     "experiments": {
       "typedRoutes": true
