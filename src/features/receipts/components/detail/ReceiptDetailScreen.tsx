@@ -7,6 +7,7 @@ import { ReceiptContextNotes } from "@/src/features/receipts/components/detail/R
 import { ReceiptBillingErrorNotes } from "@/src/features/receipts/components/detail/ReceiptBillingErrorNotes";
 import { ReceiptHero } from "@/src/features/receipts/components/detail/ReceiptHero";
 import { ReceiptImageActions } from "@/src/features/receipts/components/detail/ReceiptImageActions";
+import { ReceiptInvoiceButton } from "@/src/features/receipts/components/detail/ReceiptInvoiceButton";
 import { ReceiptImageBanner } from "@/src/features/receipts/components/detail/ReceiptImageBanner";
 import { ReceiptItemsList } from "@/src/features/receipts/components/detail/ReceiptItemsList";
 import { ReceiptTransactionData } from "@/src/features/receipts/components/detail/ReceiptTransactionData";
@@ -128,6 +129,10 @@ export function ReceiptDetailScreen({ receiptUuid }: ReceiptDetailScreenProps) {
             onPressDownload={() => void handleShareImage()}
             isDownloading={isSharingImage}
           />
+
+          {detail.billingStatus === ReceiptStatus.COMPLETED && (
+            <ReceiptInvoiceButton receiptUuid={detail.receiptUuid} />
+          )}
 
           <ReceiptItemsList
             items={detail.items}
