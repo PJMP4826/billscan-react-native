@@ -8,7 +8,6 @@ import {
   TabsList,
   TabsTrigger,
   TabsTriggerText,
-  TabsIndicator,
 } from "@/components/ui/tabs";
 import { ReceiptCard } from "@/src/features/receipts/components/ReceiptCard";
 import { useReceiptList } from "@/src/features/receipts/application/useReceiptList";
@@ -49,20 +48,36 @@ export function ReceiptsListCard() {
       <Tabs
         value={selectedStatus}
         onValueChange={(value: any) => setSelectedStatus(value as ReceiptFilter)}
-        orientation="horizontal"
+        orientation="vertical"
         disabled={isError}
-        className="w-full mb-4 h-10">
-        <TabsList>
-          <TabsIndicator className="bg-[#2563EB] rounded-full" />
-
-          {FILTER_TABS.map((tab) => (
-            <TabsTrigger key={tab.value} value={tab.value}>
-              <TabsTriggerText className="text-sm font-normal text-slate-600 data-[selected=true]:text-white">
-                {tab.label}{" "}
-              </TabsTriggerText>
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        className="w-full">
+        <ScrollView
+          horizontal
+          className="mb-4 w-full"
+          contentContainerClassName="flex-row gap-2"
+          showsHorizontalScrollIndicator={false}>
+          <TabsList className="flex-row gap-2 bg-transparent p-0">
+            {FILTER_TABS.map((tab) => (
+              <TabsTrigger
+                key={tab.value}
+                value={tab.value}
+                className={`rounded-full border px-3 py-1.5 ${
+                  selectedStatus === tab.value
+                    ? "border-[#2563EB] bg-[#2563EB]"
+                    : "border-slate-200 bg-white"
+                }`}>
+                <TabsTriggerText
+                  className={`text-sm font-normal ${
+                    selectedStatus === tab.value
+                      ? "text-white"
+                      : "text-slate-600"
+                  }`}>
+                  {tab.label}
+                </TabsTriggerText>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </ScrollView>
       </Tabs>
 
       <ScrollView
