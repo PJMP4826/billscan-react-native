@@ -117,6 +117,10 @@ function RootLayoutNav() {
                             options={{ headerShown: false}}
                           />
                           <Stack.Screen
+                            name="subscription"
+                            options={{ headerShown: false }}
+                          />
+                          <Stack.Screen
                             name="login"
                             options={{ headerShown: false }}
                           />
