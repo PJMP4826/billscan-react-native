@@ -44,6 +44,15 @@ const parseErrorResponse = async (response: Response): Promise<ApiError> => {
   return parseErrorText(text, response.status);
 };
 
+export const getApiErrorCode = (error: unknown): string | undefined => {
+  if (!error || typeof error !== "object" || !("errorCode" in error)) {
+    return undefined;
+  }
+
+  const code = (error as { errorCode?: unknown }).errorCode;
+  return typeof code === "string" ? code : undefined;
+};
+
 export const getApiErrorMessage = (
   error: unknown,
   fallback = "Ocurrió un error inesperado.",
