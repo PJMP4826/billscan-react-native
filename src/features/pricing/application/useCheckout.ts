@@ -29,9 +29,14 @@ export const useCheckout = () => {
       return { checkout, outcome };
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.plans.list(),
-      });
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.plans.list(),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.subscription.detail(),
+        }),
+      ]);
     },
   });
 
