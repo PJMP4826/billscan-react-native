@@ -4,6 +4,8 @@ export interface StripePaymentParams {
   amountLabel: string;
 }
 
+export type StripePaymentOutcome = "completed" | "processing";
+
 export interface StripePaymentPort {
-  presentPayment(params: StripePaymentParams): Promise<void>;
+  presentPayment(params: StripePaymentParams): Promise<StripePaymentOutcome>;
 }

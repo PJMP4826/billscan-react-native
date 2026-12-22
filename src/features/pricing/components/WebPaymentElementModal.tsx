@@ -7,10 +7,10 @@ import {
   useElements,
   useStripe,
 } from "@stripe/react-stripe-js";
-import { loadStripe, type Stripe } from "@stripe/stripe-js";
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { Modal, Pressable, View } from "react-native";
+import { getFriendlyStripePaymentMessage } from "@/src/features/pricing/domain/errors/payment-checkout.error";
 import {
   cancelWebPayment,
   completeWebPayment,
@@ -18,18 +18,7 @@ import {
   subscribeWebPaymentSession,
   type WebPaymentSession,
 } from "@/src/features/pricing/infrastructure/services/web-payment-session.store";
-import { ENV } from "@/src/shared/constants/env";
-
-const stripePromises = new Map<string, Promise<Stripe | null>>();
-
-const getStripePromise = (publishableKey: string) => {
-  let promise = stripePromises.get(publishableKey);
-  if (!promise) {
-    promise = loadStripe(publishableKey);
-    stripePromises.set(publishableKey, promise);
-  }
-  return promise;
-};
+import { getStripePromise } from "@/src/features/pricing/infrastructure/services/stripe-web-client";
 
 export function WebPaymentElementModal() {
   const session = useSyncExternalStore(
@@ -48,10 +37,7 @@ function WebPaymentElementContent({
 }: {
   session: WebPaymentSession;
 }) {
-  const stripePromise = useMemo(
-    () => getStripePromise(ENV.STRIPE_PUBLISHABLE_KEY),
-    [],
-  );
+  const stripePromise = useMemo(() => getStripePromise(), []);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   return (
@@ -124,7 +110,13 @@ function PaymentForm({ onError }: { onError: (message: string | null) => void })
       });
 
       if (result.error) {
-        onError(result.error.message ?? "No se pudo completar el pago.");
+        onError(
+          getFriendlyStripePaymentMessage({
+            message: result.error.message,
+            code: result.error.code,
+            declineCode: result.error.decline_code,
+          }),
+        );
         setIsSubmitting(false);
         return;
       }
