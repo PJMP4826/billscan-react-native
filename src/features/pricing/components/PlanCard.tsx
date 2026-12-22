@@ -13,6 +13,8 @@ interface PlanCardProps {
   isRecommended: boolean;
   isSelected: boolean;
   onChoose: (plan: PlanDto) => void;
+  isProcessing?: boolean;
+  isDisabled?: boolean;
   compact?: boolean;
 }
 
@@ -21,6 +23,8 @@ export function PlanCard({
   isRecommended,
   isSelected,
   onChoose,
+  isProcessing = false,
+  isDisabled = false,
   compact = false,
 }: PlanCardProps) {
   const priceLabel = plan.price
@@ -101,7 +105,7 @@ export function PlanCard({
           </View>
 
           <Button
-            isDisabled={!plan.isPurchasable}
+            isDisabled={!plan.isPurchasable || isDisabled}
             onPress={() => onChoose(plan)}
             className={`${
               compact ? "h-9" : "h-10"
@@ -113,9 +117,11 @@ export function PlanCard({
               } font-semibold text-white`}>
               {!plan.isPurchasable
                 ? "No disponible"
-                : isSelected
-                  ? "Plan seleccionado"
-                  : `Elegir ${plan.name}`}
+                : isProcessing
+                  ? "Procesando..."
+                  : isSelected
+                    ? "Plan seleccionado"
+                    : `Elegir ${plan.name}`}
             </ButtonText>
           </Button>
 

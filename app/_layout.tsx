@@ -47,6 +47,7 @@ export const unstable_settings = {
 import { CaptureProvider } from "@/src/features/capture/context/CaptureContext";
 import { FiscalInfoFlowProvider } from "@/src/features/fiscal-info/context/FiscalInfoFlowContext";
 import { PushNotificationsProvider } from "@/src/features/notifications/context/PushNotificationsProvider";
+import { StripePaymentProvider } from "@/src/features/pricing/infrastructure/providers/StripePaymentProvider";
 
 import { GluestackUIProvider } from "@/components/ui/gluestack-ui-provider";
 import "@/global.css";
@@ -92,50 +93,52 @@ function RootLayoutNav() {
         prefetchUI={false}>
         <GluestackUIProvider mode="light">
           <QueryClientProvider client={queryClient}>
-            <ThemeProvider
-              value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-              <FiscalInfoFlowProvider>
-                <CaptureProvider>
-                  <PushNotificationsProvider>
-                    <Head>
-                      <title>BillScan</title>
-                      <meta
-                        name="description"
-                        content="Escanea y gestiona tus facturas de forma rápida."
-                      />
-                    </Head>
-                    <AuthGate>
-                      <Stack>
-                        <Stack.Screen
-                          name="(tabs)"
-                          options={{ headerShown: false }}
+            <StripePaymentProvider>
+              <ThemeProvider
+                value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+                <FiscalInfoFlowProvider>
+                  <CaptureProvider>
+                    <PushNotificationsProvider>
+                      <Head>
+                        <title>BillScan</title>
+                        <meta
+                          name="description"
+                          content="Escanea y gestiona tus facturas de forma rápida."
                         />
-                        <Stack.Screen
-                          name="pricing"
-                          options={{ headerShown: false}}
-                        />
-                        <Stack.Screen
-                          name="login"
-                          options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
-                          name="register"
-                          options={{ headerShown: false }}
-                        />
-                        <Stack.Screen
-                          name="sso-callback"
-                          options={{ headerShown: false, animation: "none" }}
-                        />
-                        <Stack.Screen
-                          name="modal"
-                          options={{ presentation: "modal" }}
-                        />
-                      </Stack>
-                    </AuthGate>
-                  </PushNotificationsProvider>
-                </CaptureProvider>
-              </FiscalInfoFlowProvider>
-            </ThemeProvider>
+                      </Head>
+                      <AuthGate>
+                        <Stack>
+                          <Stack.Screen
+                            name="(tabs)"
+                            options={{ headerShown: false }}
+                          />
+                          <Stack.Screen
+                            name="pricing"
+                            options={{ headerShown: false}}
+                          />
+                          <Stack.Screen
+                            name="login"
+                            options={{ headerShown: false }}
+                          />
+                          <Stack.Screen
+                            name="register"
+                            options={{ headerShown: false }}
+                          />
+                          <Stack.Screen
+                            name="sso-callback"
+                            options={{ headerShown: false, animation: "none" }}
+                          />
+                          <Stack.Screen
+                            name="modal"
+                            options={{ presentation: "modal" }}
+                          />
+                        </Stack>
+                      </AuthGate>
+                    </PushNotificationsProvider>
+                  </CaptureProvider>
+                </FiscalInfoFlowProvider>
+              </ThemeProvider>
+            </StripePaymentProvider>
           </QueryClientProvider>
         </GluestackUIProvider>
       </ClerkProvider>

@@ -2,7 +2,10 @@ import { Button, ButtonText } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import { PlansCarousel } from "@/src/features/pricing/components/PlansCarousel";
 import type { PlanDto } from "@/src/features/pricing/application/dtos/plan.dto";
+import { useCheckout } from "@/src/features/pricing/application/useCheckout";
 import { usePlans } from "@/src/features/pricing/application/usePlans";
+import { PaymentCanceledError } from "@/src/features/pricing/domain/errors/payment-checkout.error";
+import { useAppToast } from "@/src/shared/components/AppToast";
 import { getApiErrorMessage } from "@/src/shared/infrastructure/adapters/http-client";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
@@ -10,8 +13,35 @@ import { ActivityIndicator, View } from "react-native";
 
 export function PricingScreen() {
   const { plans, isLoading, isError, error, refetch } = usePlans();
+  const { checkout, isProcessing, processingPlanCode } = useCheckout();
+  const appToast = useAppToast();
   const [selectedPlanCode, setSelectedPlanCode] = useState<string | null>(null);
   const selectedPlan = plans.find((plan) => plan.code === selectedPlanCode);
+
+  const handleChoosePlan = async (plan: PlanDto) => {
+    if (isProcessing || !plan.isPurchasable) return;
+
+    setSelectedPlanCode(plan.code);
+
+    try {
+      await checkout(plan);
+      setSelectedPlanCode(null);
+      appToast.showSuccess(
+        "Pago completado",
+        `Tu plan ${plan.name} está activo.`,
+      );
+    } catch (err) {
+      if (err instanceof PaymentCanceledError) {
+        appToast.showInfo("Pago cancelado", "No se realizó ningún cargo.");
+        return;
+      }
+
+      appToast.showError(
+        "No se pudo completar el pago",
+        getApiErrorMessage(err, "Intenta de nuevo."),
+      );
+    }
+  };
 
   if (isLoading) {
     return (
@@ -57,12 +87,15 @@ export function PricingScreen() {
       <PlansCarousel
         plans={plans}
         selectedPlanCode={selectedPlanCode}
-        onChoosePlan={(plan: PlanDto) => setSelectedPlanCode(plan.code)}
+        onChoosePlan={(plan: PlanDto) => void handleChoosePlan(plan)}
+        isProcessing={isProcessing}
+        processingPlanCode={processingPlanCode}
         footer={
           selectedPlan ? (
             <Text className="px-4 text-center text-xs leading-4 text-slate-500">
-              Seleccionaste el plan {selectedPlan.name}. La contratación estará
-              disponible próximamente.
+              {isProcessing && processingPlanCode === selectedPlan.code
+                ? `Procesando el pago del plan ${selectedPlan.name}...`
+                : `Seleccionaste el plan ${selectedPlan.name}.`}
             </Text>
           ) : null
         }

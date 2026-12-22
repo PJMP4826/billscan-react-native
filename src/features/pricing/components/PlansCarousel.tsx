@@ -26,6 +26,8 @@ interface PlansCarouselProps {
   selectedPlanCode: string | null;
   onChoosePlan: (plan: PlanDto) => void;
   footer?: React.ReactNode;
+  isProcessing?: boolean;
+  processingPlanCode?: string | null;
 }
 
 export function PlansCarousel({
@@ -33,6 +35,8 @@ export function PlansCarousel({
   selectedPlanCode,
   onChoosePlan,
   footer,
+  isProcessing = false,
+  processingPlanCode = null,
 }: PlansCarouselProps) {
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -330,6 +334,8 @@ export function PlansCarousel({
                   plan={item}
                   isRecommended={item.code === "standard"}
                   isSelected={selectedPlanCode === item.code}
+                  isProcessing={isProcessing && processingPlanCode === item.code}
+                  isDisabled={isProcessing}
                   compact={isCompact}
                   onChoose={(plan) => handleChoose(plan, index)}
                 />
