@@ -6,7 +6,10 @@ import { useCheckout } from "@/src/features/pricing/application/useCheckout";
 import { usePlans } from "@/src/features/pricing/application/usePlans";
 import { PaymentCanceledError } from "@/src/features/pricing/domain/errors/payment-checkout.error";
 import { useAppToast } from "@/src/shared/components/AppToast";
-import { getApiErrorMessage } from "@/src/shared/infrastructure/adapters/http-client";
+import {
+  getApiErrorCode,
+  getApiErrorMessage,
+} from "@/src/shared/infrastructure/adapters/http-client";
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
@@ -24,15 +27,45 @@ export function PricingScreen() {
     setSelectedPlanCode(plan.code);
 
     try {
-      await checkout(plan);
+      const { outcome } = await checkout(plan);
       setSelectedPlanCode(null);
-      appToast.showSuccess(
-        "Pago completado",
-        `Tu plan ${plan.name} está activo.`,
-      );
+
+      if (outcome === "processing") {
+        appToast.showInfo(
+          "Pago en proceso",
+          "Confirmaremos tu plan en unos momentos.",
+        );
+      } else {
+        appToast.showSuccess(
+          "Pago completado",
+          `Tu plan ${plan.name} está activo.`,
+        );
+      }
     } catch (err) {
       if (err instanceof PaymentCanceledError) {
         appToast.showInfo("Pago cancelado", "No se realizó ningún cargo.");
+        return;
+      }
+
+      const errorCode = getApiErrorCode(err);
+
+      if (errorCode === "ACTIVE_SUBSCRIPTION_EXISTS") {
+        setSelectedPlanCode(null);
+        appToast.showWarning(
+          "Ya tienes un plan activo",
+          getApiErrorMessage(err, "No es necesario realizar otro pago."),
+        );
+        return;
+      }
+
+      if (errorCode === "PAYMENT_REVIEW_IN_PROGRESS") {
+        appToast.showWarning(
+          "Pago en revisión",
+          getApiErrorMessage(
+            err,
+            "Tu pago está pendiente de revisión manual.",
+          ),
+        );
         return;
       }
 

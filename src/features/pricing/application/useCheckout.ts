@@ -20,13 +20,13 @@ export const useCheckout = () => {
         ? `${plan.price.amount} ${plan.price.currency.toUpperCase()}`
         : "";
 
-      await createStripePaymentAdapter().presentPayment({
+      const outcome = await createStripePaymentAdapter().presentPayment({
         clientSecret: checkout.checkoutToken,
         planName: plan.name,
         amountLabel,
       });
 
-      return checkout;
+      return { checkout, outcome };
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({
