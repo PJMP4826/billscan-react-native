@@ -7,6 +7,7 @@ import { useUser } from "@clerk/expo";
 import { Pressable, Platform } from "react-native";
 import { useState } from "react";
 import { ProfileDrawer } from "@/src/features/auth/components/ProfileDrawer";
+import { PlanBadgeButton } from "@/src/features/pricing/components/PlanBadgeButton";
 
 export const AppHeader = () => {
   const { data: fiscalInfo } = useFiscalInfoQuery();
@@ -41,8 +42,10 @@ export const AppHeader = () => {
           BillScan
         </Heading>
 
-        {/* Columna Derecha (Spacer) */}
-        <View className="flex-1" />
+        {/* Columna Derecha */}
+        <View className="flex-1 items-end justify-center">
+          <PlanBadgeButton />
+        </View>
       </View>
       <ProfileDrawer
         isOpen={showProfile}
