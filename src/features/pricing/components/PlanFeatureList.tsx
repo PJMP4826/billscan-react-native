@@ -6,12 +6,14 @@ interface PlanFeatureListProps {
   features: string[];
   invoicesLimit: number;
   periodicity: "LIFETIME" | "MONTHLY";
+  compact?: boolean;
 }
 
 export function PlanFeatureList({
   features,
   invoicesLimit,
   periodicity,
+  compact = false,
 }: PlanFeatureListProps) {
   const invoiceLimitFeature =
     periodicity === "MONTHLY"
@@ -22,16 +24,21 @@ export function PlanFeatureList({
     : features;
 
   return (
-    <View className="gap-1.5">
+    <View className={`grow justify-between ${compact ? "gap-1" : "gap-1.5"}`}>
       {allFeatures.map((feature, index) => (
         <View key={`${index}-${feature}`} className="flex-row items-start gap-1.5">
           <Ionicons
             name="checkmark-circle-outline"
-            size={14}
+            size={compact ? 12 : 14}
             color="#334155"
-            style={{ marginTop: 1 }}
+            style={{ marginTop: compact ? 1 : 1 }}
           />
-          <Text className="min-w-0 flex-1 text-[11px] leading-[15px] text-slate-700">
+          <Text
+            className={`min-w-0 flex-1 ${
+              compact
+                ? "text-[10px] leading-[14px]"
+                : "text-[11px] leading-[15px]"
+            } text-slate-700`}>
             {feature}
           </Text>
         </View>

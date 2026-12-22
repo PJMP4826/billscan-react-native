@@ -2,7 +2,6 @@ import type { PlanDto } from "@/src/features/pricing/application/dtos/plan.dto";
 import { PlanCard } from "@/src/features/pricing/components/PlanCard";
 import { useEffect, useRef, useState } from "react";
 import {
-  FlatList,
   Platform,
   Pressable,
   ScrollView,
@@ -11,95 +10,201 @@ import {
   View,
 } from "react-native";
 import type { NativeScrollEvent, NativeSyntheticEvent } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const RECOMMENDED_PLAN_CODE = "standard";
 const CARD_GAP = 12;
+const MAX_CARD_WIDTH = 380;
 const ARROW_SIZE = 40;
-const ARROW_GUTTER = ARROW_SIZE + 4;
-// A la altura del botón de la card, visible sin hacer scroll.
-const ARROW_TOP = 160;
-
-// react-native-web ignora snapToInterval: en web se usa CSS scroll snap.
-const webSnapList =
-  Platform.OS === "web" ? ({ scrollSnapType: "x mandatory" } as object) : null;
-const webSnapItem =
-  Platform.OS === "web" ? ({ scrollSnapAlign: "center" } as object) : null;
+const COMPACT_ARROW_SIZE = 32;
+const FLOATING_ARROW_MIN_WIDTH = 520;
+const MIN_COMPACT_WIDTH = 340;
+const COMPACT_AVAILABLE_HEIGHT = 620;
+const MAX_STRETCHED_CARD_HEIGHT = 640;
 
 interface PlansCarouselProps {
   plans: PlanDto[];
   selectedPlanCode: string | null;
   onChoosePlan: (plan: PlanDto) => void;
+  footer?: React.ReactNode;
 }
 
 export function PlansCarousel({
   plans,
   selectedPlanCode,
   onChoosePlan,
+  footer,
 }: PlansCarouselProps) {
-  const { width: windowWidth } = useWindowDimensions();
-  const listRef = useRef<FlatList<PlanDto>>(null);
-  // Destino de un scroll programático; evita que los puntos parpadeen en el camino.
-  const targetIndexRef = useRef<number | null>(null);
-  const [selectedIndex, setSelectedIndex] = useState(1);
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [measuredWidth, setMeasuredWidth] = useState(0);
+  const [measuredHeight, setMeasuredHeight] = useState(0);
+  const [controlsHeight, setControlsHeight] = useState(0);
+  const [footerHeight, setFooterHeight] = useState(0);
+  const [contentHeight, setContentHeight] = useState(0);
+  const listRef = useRef<ScrollView>(null);
+  const targetOffsetRef = useRef<number | null>(null);
 
-  const lastIndex = Math.max(0, plans.length - 1);
-  // Se acota en cada render: plans puede llegar vacío o cambiar de tamaño.
-  const activeIndex = Math.min(selectedIndex, lastIndex);
+  const screenPadding =
+    windowWidth >= 1024 ? 64 : windowWidth >= 640 ? 48 : 32;
+  const containerWidth = Math.max(
+    0,
+    measuredWidth || windowWidth - screenPadding,
+  );
+  const effectiveWidth = Math.max(containerWidth, 200);
 
-  const containerWidth = measuredWidth || windowWidth - 32;
-  // Deja un carril a cada lado para que las flechas no tapen la card.
-  const cardWidth = Math.min(340, containerWidth - ARROW_GUTTER * 2);
-  const sidePadding = Math.max(0, (containerWidth - cardWidth) / 2);
+  const isNarrow = effectiveWidth < FLOATING_ARROW_MIN_WIDTH;
+  const arrowSize = isNarrow ? COMPACT_ARROW_SIZE : ARROW_SIZE;
+  const arrowGutter = arrowSize + 4;
+  const usableWidth = Math.max(160, effectiveWidth - arrowGutter * 2);
+
+  const columns = usableWidth >= 960 ? 3 : usableWidth >= 620 ? 2 : 1;
+  const visibleCount = Math.max(1, Math.min(columns, plans.length));
+  const cardWidth = Math.min(
+    MAX_CARD_WIDTH,
+    (usableWidth - CARD_GAP * (visibleCount - 1)) / visibleCount,
+  );
   const snapInterval = cardWidth + CARD_GAP;
+  const visibleGroupWidth =
+    visibleCount * cardWidth + (visibleCount - 1) * CARD_GAP;
+  const sidePadding = Math.max(0, (effectiveWidth - visibleGroupWidth) / 2);
+  const pageCount = Math.max(1, Math.ceil(plans.length / visibleCount));
+  const showNavigation = pageCount > 1;
+  const lastVisibleIndex = Math.max(0, plans.length - visibleCount);
+  const availableHeight = measuredHeight || Math.max(0, windowHeight - 180);
+  const isCompact =
+    windowWidth < MIN_COMPACT_WIDTH ||
+    cardWidth < 300 ||
+    availableHeight < COMPACT_AVAILABLE_HEIGHT;
 
-  // Recentra la card activa si cambia el ancho (rotación, resize).
-  const activeIndexRef = useRef(activeIndex);
-  activeIndexRef.current = activeIndex;
+  const initialPlanIndex = Math.min(1, Math.max(0, plans.length - 1));
+  const [activePage, setActivePage] = useState(() =>
+    Math.min(Math.floor(initialPlanIndex / visibleCount), pageCount - 1),
+  );
+  const activePageRef = useRef(activePage);
+  activePageRef.current = activePage;
+
+  const safeActivePage = Math.min(activePage, pageCount - 1);
+  const getPageOffset = (page: number) => {
+    const clampedPage = Math.max(0, Math.min(page, pageCount - 1));
+    const firstVisibleIndex = Math.min(
+      clampedPage * visibleCount,
+      lastVisibleIndex,
+    );
+    return firstVisibleIndex * snapInterval;
+  };
+
+  const arrowOffset = Math.max(0, sidePadding - arrowSize - 4);
+  const centerVertically =
+    measuredHeight > 0 &&
+    contentHeight > 0 &&
+    contentHeight <= measuredHeight;
+  const layoutReady =
+    measuredHeight > 0 && (!showNavigation || controlsHeight > 0);
+  const topContentPadding = isCompact ? 2 : 4;
+  const bottomContentPadding = insets.bottom + (isCompact ? 8 : 12);
+  const verticalPadding = topContentPadding + bottomContentPadding;
+  const controlsMargin = showNavigation ? (isCompact ? 2 : 4) : 0;
+  const horizontalVerticalPadding = 2 + (isCompact ? 12 : 20);
+  const availableCardArea =
+    measuredHeight > 0
+      ? measuredHeight -
+        (showNavigation ? controlsHeight + controlsMargin : 0) -
+        (footer ? footerHeight : 0) -
+        verticalPadding
+      : 0;
+  const stretchCardMinHeight =
+    availableCardArea > 0
+      ? Math.min(
+          MAX_STRETCHED_CARD_HEIGHT,
+          Math.max(0, availableCardArea - horizontalVerticalPadding),
+        )
+      : 0;
+
   useEffect(() => {
-    listRef.current?.scrollToOffset({
-      offset: activeIndexRef.current * snapInterval,
+    if (activePage !== safeActivePage) {
+      setActivePage(safeActivePage);
+    }
+  }, [activePage, safeActivePage]);
+
+  useEffect(() => {
+    const page = Math.min(activePageRef.current, pageCount - 1);
+    targetOffsetRef.current = null;
+    listRef.current?.scrollTo({
+      x: getPageOffset(page),
       animated: false,
     });
-  }, [snapInterval, sidePadding]);
+    // Recentra la página activa al cambiar el ancho/layout.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snapInterval, sidePadding, visibleCount, pageCount, plans.length]);
+
+  const releaseTarget = () => {
+    targetOffsetRef.current = null;
+  };
 
   const handleScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const offset = event.nativeEvent.contentOffset.x;
-    const target = targetIndexRef.current;
+    const targetOffset = targetOffsetRef.current;
 
-    if (target !== null) {
-      if (Math.abs(offset - target * snapInterval) < 2) {
-        targetIndexRef.current = null;
+    if (targetOffset !== null) {
+      if (Math.abs(offset - targetOffset) < 2) {
+        targetOffsetRef.current = null;
       }
       return;
     }
 
-    const index = Math.round(offset / snapInterval);
-    setSelectedIndex(Math.max(0, Math.min(index, lastIndex)));
+    let nearestPage = 0;
+    let smallestDistance = Number.POSITIVE_INFINITY;
+    for (let page = 0; page < pageCount; page += 1) {
+      const distance = Math.abs(offset - getPageOffset(page));
+      if (distance < smallestDistance) {
+        smallestDistance = distance;
+        nearestPage = page;
+      }
+    }
+
+    activePageRef.current = nearestPage;
+    setActivePage((current) =>
+      current === nearestPage ? current : nearestPage,
+    );
   };
 
-  const releaseTarget = () => {
-    targetIndexRef.current = null;
+  const scrollToPage = (page: number, animated = true) => {
+    const clampedPage = Math.max(0, Math.min(page, pageCount - 1));
+    const offset = getPageOffset(clampedPage);
+
+    targetOffsetRef.current = offset;
+    activePageRef.current = clampedPage;
+    setActivePage(clampedPage);
+    listRef.current?.scrollTo({ x: offset, animated });
   };
 
-  const scrollToPlan = (index: number) => {
-    if (index < 0 || index > lastIndex || index === activeIndex) return;
+  const handleChoose = (plan: PlanDto, index: number) => {
+    onChoosePlan(plan);
 
-    targetIndexRef.current = index;
-    setSelectedIndex(index);
-    listRef.current?.scrollToOffset({
-      offset: index * snapInterval,
-      animated: true,
-    });
+    const firstVisibleIndex = Math.min(
+      safeActivePage * visibleCount,
+      lastVisibleIndex,
+    );
+    const lastVisible = firstVisibleIndex + visibleCount - 1;
+    if (index < firstVisibleIndex || index > lastVisible) {
+      scrollToPage(Math.floor(index / visibleCount));
+    }
   };
+
+  const webSnapList =
+    Platform.OS === "web"
+      ? ({ scrollSnapType: "x mandatory", scrollPaddingLeft: sidePadding } as object)
+      : null;
+  const webSnapItem =
+    Platform.OS === "web" ? ({ scrollSnapAlign: "start" } as object) : null;
 
   const renderArrow = (direction: -1 | 1) => {
-    const nextIndex = activeIndex + direction;
-    const disabled = nextIndex < 0 || nextIndex > lastIndex;
+    const targetPage = safeActivePage + direction;
+    const disabled = targetPage < 0 || targetPage >= pageCount;
 
     return (
       <Pressable
-        onPress={() => scrollToPlan(nextIndex)}
+        onPress={() => scrollToPage(targetPage)}
         disabled={disabled}
         hitSlop={8}
         accessibilityRole="button"
@@ -109,12 +214,18 @@ export function PlansCarousel({
           disabled ? "opacity-30" : ""
         }`}
         style={{
-          width: ARROW_SIZE,
-          height: ARROW_SIZE,
-          top: ARROW_TOP,
-          [direction < 0 ? "left" : "right"]: 0,
+          width: arrowSize,
+          height: arrowSize,
+          top: "42%",
+          transform: [{ translateY: -arrowSize / 2 }],
+          [direction < 0 ? "left" : "right"]: arrowOffset,
         }}>
-        <Text className="text-2xl leading-7 text-[#1E40AF]">
+        <Text
+          className={
+            isNarrow
+              ? "text-lg leading-5 text-[#1E40AF]"
+              : "text-2xl leading-7 text-[#1E40AF]"
+          }>
           {direction < 0 ? "‹" : "›"}
         </Text>
       </Pressable>
@@ -125,82 +236,124 @@ export function PlansCarousel({
     <ScrollView
       className="w-full flex-1"
       showsVerticalScrollIndicator={false}
-      onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}>
-      <View className="mb-1 flex-row items-center justify-center">
-        {plans.map((plan, index) => (
-          <Pressable
-            key={plan.code}
-            onPress={() => scrollToPlan(index)}
-            accessibilityRole="tab"
-            accessibilityLabel={`Ver plan ${plan.name}`}
-            accessibilityState={{ selected: activeIndex === index }}
-            className="h-8 w-6 items-center justify-center">
-            <View
-              className={`h-2 w-2 rounded-full border ${
-                activeIndex === index
-                  ? "border-[#1E40AF] bg-[#1E40AF]"
-                  : "border-slate-400 bg-transparent"
-              }`}
-            />
-          </Pressable>
-        ))}
-      </View>
-
-      <View>
-        <FlatList
-          ref={listRef}
-          style={[{ flexGrow: 0 }, webSnapList]}
-          // Todas montadas: la card más alta define la altura del carousel.
-          initialNumToRender={plans.length}
-          data={plans}
-          horizontal
-          onContentSizeChange={() =>
-            listRef.current?.scrollToOffset({
-              offset: activeIndexRef.current * snapInterval,
-              animated: false,
-            })
-          }
-          keyExtractor={(plan) => plan.code}
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={snapInterval}
-          snapToAlignment="start"
-          decelerationRate="fast"
-          disableIntervalMomentum
-          contentContainerStyle={{
-            paddingHorizontal: sidePadding,
-            paddingBottom: 24,
-          }}
-          ItemSeparatorComponent={() => <View style={{ width: CARD_GAP }} />}
-          getItemLayout={(_, index) => ({
-            length: snapInterval,
-            offset: snapInterval * index,
-            index,
-          })}
-          onScroll={handleScroll}
-          scrollEventThrottle={16}
-          onScrollBeginDrag={releaseTarget}
-          onMomentumScrollEnd={releaseTarget}
-          renderItem={({ item, index }) => (
-            <View style={[{ width: cardWidth, flexGrow: 1 }, webSnapItem]}>
-              <PlanCard
-                plan={item}
-                isRecommended={item.code === RECOMMENDED_PLAN_CODE}
-                isSelected={selectedPlanCode === item.code}
-                onChoose={(plan) => {
-                  onChoosePlan(plan);
-                  scrollToPlan(index);
-                }}
-              />
+      onLayout={(event) => {
+        setMeasuredWidth(event.nativeEvent.layout.width);
+        setMeasuredHeight(event.nativeEvent.layout.height);
+      }}
+      contentContainerStyle={{
+        flexGrow: 1,
+        justifyContent: centerVertically ? "center" : "flex-start",
+      }}>
+      <View
+        className="w-full"
+        style={{
+          paddingTop: topContentPadding,
+          paddingBottom: bottomContentPadding,
+          opacity: layoutReady ? 1 : 0,
+        }}
+        onLayout={(event) => setContentHeight(event.nativeEvent.layout.height)}>
+        {showNavigation ? (
+          <View
+            onLayout={(event) =>
+              setControlsHeight(event.nativeEvent.layout.height)
+            }
+            className={`flex-row items-center justify-center ${
+              isCompact ? "mb-0.5" : "mb-1"
+            }`}>
+            <View className="flex-row items-center justify-center">
+              {Array.from({ length: pageCount }, (_, page) => (
+                <Pressable
+                  key={page}
+                  onPress={() => scrollToPage(page)}
+                  accessibilityRole="tab"
+                  accessibilityLabel={
+                    visibleCount === 1 && plans[page]
+                      ? `Ver plan ${plans[page].name}`
+                      : `Ver página ${page + 1} de ${pageCount}`
+                  }
+                  accessibilityState={{ selected: safeActivePage === page }}
+                  className="h-8 w-6 items-center justify-center">
+                  <View
+                    className={`h-2 w-2 rounded-full border ${
+                      safeActivePage === page
+                        ? "border-[#1E40AF] bg-[#1E40AF]"
+                        : "border-slate-400 bg-transparent"
+                    }`}
+                  />
+                </Pressable>
+              ))}
             </View>
-          )}
-        />
+          </View>
+        ) : null}
 
-        {plans.length > 1 && (
-          <>
-            {renderArrow(-1)}
-            {renderArrow(1)}
-          </>
-        )}
+        <View>
+          <ScrollView
+            ref={listRef}
+            horizontal
+            style={[{ flexGrow: 0 }, webSnapList]}
+            showsHorizontalScrollIndicator={false}
+            snapToInterval={snapInterval}
+            snapToAlignment="start"
+            decelerationRate="fast"
+            disableIntervalMomentum
+            contentContainerStyle={{
+              flexDirection: "row",
+              alignItems: "stretch",
+              paddingHorizontal: sidePadding,
+              paddingTop: 2,
+              paddingBottom: isCompact ? 12 : 20,
+            }}
+            onContentSizeChange={() => {
+              const page = Math.min(activePageRef.current, pageCount - 1);
+              listRef.current?.scrollTo({
+                x: getPageOffset(page),
+                animated: false,
+              });
+            }}
+            onScroll={handleScroll}
+            scrollEventThrottle={16}
+            onScrollBeginDrag={releaseTarget}
+            onMomentumScrollEnd={releaseTarget}>
+            {plans.map((item, index) => (
+              <View
+                key={item.code}
+                style={[
+                  {
+                    width: cardWidth,
+                    marginRight: index === plans.length - 1 ? 0 : CARD_GAP,
+                    alignSelf: "stretch",
+                    minHeight: stretchCardMinHeight || undefined,
+                  },
+                  webSnapItem,
+                ]}>
+                <PlanCard
+                  plan={item}
+                  isRecommended={item.code === "standard"}
+                  isSelected={selectedPlanCode === item.code}
+                  compact={isCompact}
+                  onChoose={(plan) => handleChoose(plan, index)}
+                />
+              </View>
+            ))}
+          </ScrollView>
+
+          {showNavigation ? (
+            <>
+              {renderArrow(-1)}
+              {renderArrow(1)}
+            </>
+          ) : null}
+        </View>
+
+        {footer ? (
+          <View
+            className="w-full px-2 pt-1"
+            onLayout={(event) =>
+              setFooterHeight(event.nativeEvent.layout.height)
+            }>
+            {footer}
+          </View>
+        ) : null}
       </View>
     </ScrollView>
   );

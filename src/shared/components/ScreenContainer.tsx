@@ -14,6 +14,7 @@ interface ScreenContainerProps {
    * sin historial). Por defecto apunta al listado de tickets.
    */
   backFallbackHref?: Href;
+  contentClassName?: string;
 }
 
 export function ScreenContainer({
@@ -21,6 +22,7 @@ export function ScreenContainer({
   children,
   showBackButton = false,
   backFallbackHref = "/(tabs)/receipts",
+  contentClassName,
 }: ScreenContainerProps) {
   const router = useRouter();
 
@@ -71,7 +73,10 @@ export function ScreenContainer({
       </View>
 
       {/* Contenedor dinámico donde se inyectarán las Cards u otros componentes */}
-      <View className="w-full flex-1 px-4 pt-4 sm:px-6 sm:pt-5 lg:px-8">
+      <View
+        className={`w-full flex-1 px-4 sm:px-6 lg:px-8 ${
+          contentClassName ?? "pt-4 sm:pt-5"
+        }`}>
         {children}
       </View>
     </SafeAreaView>

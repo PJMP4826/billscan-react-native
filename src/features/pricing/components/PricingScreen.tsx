@@ -15,18 +15,20 @@ export function PricingScreen() {
 
   if (isLoading) {
     return (
-      <View className="flex-1 items-center justify-center gap-3">
+      <View className="flex-1 items-center justify-center gap-3 px-4 py-6">
         <ActivityIndicator color="#1E40AF" />
-        <Text className="text-sm text-slate-500">Consultando planes...</Text>
+        <Text className="text-center text-sm text-slate-500">
+          Consultando planes...
+        </Text>
       </View>
     );
   }
 
   if (isError) {
     return (
-      <View className="flex-1 items-center justify-center gap-3 px-5">
+      <View className="flex-1 items-center justify-center gap-3 px-4 py-6">
         <Ionicons name="alert-circle-outline" size={30} color="#e11d48" />
-        <Text className="text-center text-sm text-rose-600">
+        <Text className="max-w-md text-center text-sm text-rose-600">
           {getApiErrorMessage(error, "No fue posible cargar los planes.")}
         </Text>
         <Button
@@ -42,8 +44,8 @@ export function PricingScreen() {
 
   if (plans.length === 0) {
     return (
-      <View className="flex-1 items-center justify-center px-5">
-        <Text className="text-center text-sm text-slate-500">
+      <View className="flex-1 items-center justify-center px-4 py-6">
+        <Text className="max-w-md text-center text-sm text-slate-500">
           No hay planes disponibles por el momento.
         </Text>
       </View>
@@ -56,13 +58,15 @@ export function PricingScreen() {
         plans={plans}
         selectedPlanCode={selectedPlanCode}
         onChoosePlan={(plan: PlanDto) => setSelectedPlanCode(plan.code)}
+        footer={
+          selectedPlan ? (
+            <Text className="px-4 text-center text-xs leading-4 text-slate-500">
+              Seleccionaste el plan {selectedPlan.name}. La contratación estará
+              disponible próximamente.
+            </Text>
+          ) : null
+        }
       />
-      {selectedPlan ? (
-        <Text className="pt-1 text-center text-xs text-slate-500">
-          Seleccionaste el plan {selectedPlan.name}. La contratación estará
-          disponible próximamente.
-        </Text>
-      ) : null}
     </View>
   );
 }
