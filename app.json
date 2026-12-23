@@ -2,7 +2,6 @@
   "expo": {
     "name": "BillScan",
     "slug": "billscan-react-native",
-    "version": "1.0.0",
     "runtimeVersion": {
       "policy": "fingerprint"
     },

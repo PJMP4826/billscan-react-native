@@ -1,7 +1,7 @@
 {
   "name": "billscan-react-native",
   "main": "expo-router/entry",
-  "version": "1.0.2",
+  "version": "1.0.0",
   "scripts": {
     "start": "serve dist -s -l ${PORT:-3000}",
     "dev": "expo start",
@@ -15,7 +15,8 @@
     "build-android": "pnpm dlx eas-cli build --platform android --profile production",
     "build-android-preview": "pnpm dlx eas-cli build --platform android --profile preview",
     "update-preview": "pnpm dlx eas-cli update --channel preview --environment preview",
-    "update-production": "pnpm dlx eas-cli update --channel production --environment production"
+    "update-production": "pnpm dlx eas-cli update --channel production --environment production",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@clerk/expo": "^4.14.5",

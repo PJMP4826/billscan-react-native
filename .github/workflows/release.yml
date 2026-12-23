@@ -1,0 +1,45 @@
+name: EAS Build & Submit (Android)
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar pnpm
+        uses: pnpm/action-setup@v4
+        # Toma automáticamente pnpm@12.16.1 desde packageManager en package.json
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'pnpm'
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Configurar Expo / EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build AAB en EAS
+        run: eas build --platform android --profile production --non-interactive --wait
+
+      - name: Enviar a Google Play según el tag
+        run: |
+          if [[ "${{ github.ref_name }}" == *"-"* ]]; then
+            echo "Tag de pre-release (${{ github.ref_name }}) -> enviando a prueba cerrada (closed / alpha)"
+            eas submit --platform android --profile closed --latest --non-interactive
+          else
+            echo "Tag estable (${{ github.ref_name }}) -> enviando a producción (production)"
+            eas submit --platform android --profile production --latest --non-interactive
+          fi
