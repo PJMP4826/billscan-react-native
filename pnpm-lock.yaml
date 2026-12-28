@@ -351,6 +351,9 @@ importers:
       react-stately:
         specifier: ^3.39.0
         version: 3.48.0(react@19.2.3)
+      scanic:
+        specifier: 2.0.0
+        version: 2.0.0
       tailwind-variants:
         specifier: ^0.1.20
         version: 0.1.20(tailwindcss@4.1.12)
@@ -5100,6 +5103,10 @@ packages:
   sax@1.6.0:
     resolution: {integrity: sha512-6R3J5M4AcbtLUdZmRv2SygeVaM7IhrLXu9BmnOGmmACak8fiUtOsYNWUS4uK7upbmHIBbLBeFeI//477BKLBzA==}
     engines: {node: '>=11.0.0'}
+
+  scanic@2.0.0:
+    resolution: {integrity: sha512-pO9P7qam+jDyu7pyyrWiT2IAqLHn9C0SZy2qZ8tTBSfoqrJAzr0hAyV8BYlMuJFQY8HWO3OyCFbd3aipGkwBjw==}
+    engines: {node: '>=22'}
 
   scheduler@0.26.0:
     resolution: {integrity: sha512-NlHwttCI/l5gCPR3D1nNXtWABUmBwvZpEQiD4IXSbIDq8BzLIK/7Ir5gTFSGZDUu37K5cMNp0hFtzO38sC7gWA==}
@@ -11495,6 +11502,8 @@ snapshots:
   sandbox-cli-detector@0.2.0: {}
 
   sax@1.6.0: {}
+
+  scanic@2.0.0: {}
 
   scheduler@0.26.0: {}
 

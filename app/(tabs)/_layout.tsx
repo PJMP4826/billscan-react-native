@@ -25,6 +25,7 @@ import Colors from "@/constants/Colors";
 import { CaptureBillingModal } from "@/src/features/capture/components/CaptureBillingModal";
 import { CaptureUploadResponseModal } from "@/src/features/capture/components/CaptureUploadResponseModal";
 import { WebCaptureModal } from "@/src/features/capture/components/WebCaptureModal";
+import { WebScannerModal } from "@/src/features/capture/components/WebScannerModal";
 import { useCaptureContext } from "@/src/features/capture/context/CaptureContext";
 import { useAppToast } from "@/src/shared/components/AppToast";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -39,7 +40,13 @@ export default function TabLayout() {
   const colorScheme = useColorScheme();
   const { width } = useWindowDimensions();
   const isDesktop = Platform.OS === "web" && width >= 768;
-  const { triggerCapture } = useCaptureContext();
+  const {
+    triggerCapture,
+    webScannerVisible,
+    closeWebScanner,
+    captureWebFallback,
+    completeWebCapture,
+  } = useCaptureContext();
   const {
     isOpen: isFiscalFlowOpen,
     open: openFiscalFlow,
@@ -225,6 +232,12 @@ export default function TabLayout() {
         />
       </Tabs>
       <WebCaptureModal />
+      <WebScannerModal
+        visible={webScannerVisible}
+        onClose={closeWebScanner}
+        onFallbackToNativeCamera={captureWebFallback}
+        onConfirm={completeWebCapture}
+      />
       <CaptureBillingModal />
       <CaptureUploadResponseModal />
       <FiscalInfoCaptureFlow

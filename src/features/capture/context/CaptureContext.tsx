@@ -51,6 +51,7 @@ interface CaptureContextValue {
   isSubmitting: boolean;
   error: CaptureImageError | null;
   webModalVisible: boolean;
+  webScannerVisible: boolean;
   billingModalVisible: boolean;
   billingSheetVisible: boolean;
   responseModalVisible: boolean;
@@ -60,6 +61,9 @@ interface CaptureContextValue {
   triggerCapture: () => Promise<void>;
   captureFromWeb: (source: CaptureWebSource) => Promise<void>;
   setWebModalVisible: (v: boolean) => void;
+  closeWebScanner: () => void;
+  captureWebFallback: () => Promise<void>;
+  completeWebCapture: (image: CapturedImage) => void;
   setBillingModalVisible: (v: boolean) => void;
   setBillingSheetVisible: (v: boolean) => void;
   closeResponseModal: () => void;
@@ -75,6 +79,7 @@ const CaptureContext = createContext<CaptureContextValue | null>(null);
 export function CaptureProvider({ children }: { children: ReactNode }) {
   const { images, isCapturing, error, capture, hydrate, reset } = useCapture();
   const [webModalVisible, setWebModalVisible] = useState(false);
+  const [webScannerVisible, setWebScannerVisible] = useState(false);
   const [billingModalVisible, setBillingModalVisible] = useState(false);
   const [billingSheetVisible, setBillingSheetVisible] = useState(false);
   const [responseModalVisible, setResponseModalVisible] = useState(false);
@@ -183,8 +188,10 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const captureFromWeb = async (source: CaptureWebSource) => {
-    setWebModalVisible(false);
+  const captureWithImagePicker = async (
+    source: CaptureWebSource,
+    errorTitle: string,
+  ) => {
     try {
       const capturedImages = await capture(source);
       if (capturedImages.length > 0) {
@@ -192,12 +199,39 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       appToast.showError(
-        "No se pudo capturar la imagen",
+        errorTitle,
         err instanceof Error && err.message
           ? err.message
           : "Intenta de nuevo.",
       );
     }
+  };
+
+  const captureFromWeb = async (source: CaptureWebSource) => {
+    setWebModalVisible(false);
+    if (source === CaptureWebSource.CAMERA && Platform.OS === "web") {
+      setWebScannerVisible(true);
+      return;
+    }
+    await captureWithImagePicker(source, "No se pudo capturar la imagen");
+  };
+
+  const closeWebScanner = () => {
+    setWebScannerVisible(false);
+  };
+
+  const captureWebFallback = async () => {
+    setWebScannerVisible(false);
+    await captureWithImagePicker(
+      CaptureWebSource.CAMERA,
+      "No se pudo capturar la imagen",
+    );
+  };
+
+  const completeWebCapture = (image: CapturedImage) => {
+    setWebScannerVisible(false);
+    hydrate([image]);
+    setBillingModalVisible(true);
   };
 
   const performSubmit = async (submission: ReceiptSubmission) => {
@@ -258,6 +292,7 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         isSubmitting,
         error,
         webModalVisible,
+        webScannerVisible,
         billingModalVisible,
         billingSheetVisible,
         responseModalVisible,
@@ -267,6 +302,9 @@ export function CaptureProvider({ children }: { children: ReactNode }) {
         triggerCapture,
         captureFromWeb,
         setWebModalVisible,
+        closeWebScanner,
+        captureWebFallback,
+        completeWebCapture,
         setBillingModalVisible,
         setBillingSheetVisible,
         closeResponseModal,

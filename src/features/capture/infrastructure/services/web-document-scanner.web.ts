@@ -1,0 +1,275 @@
+import type { CornerPoints, Scanner } from "scanic";
+import { WEB_SCAN_JPEG_QUALITY, WEB_SCAN_MAX_IMAGE_DIMENSION } from "./web-document-scanner.constants";
+import type {
+  WebCornerEditorHandle,
+  WebCornerEditorOptions,
+  WebDocumentDetection,
+  WebScanCorners,
+  WebScanDetectOptions,
+} from "./web-document-scanner.types";
+
+let scanicPromise: Promise<typeof import("scanic")> | null = null;
+let scannerPromise: Promise<Scanner> | null = null;
+let scanQueue: Promise<unknown> = Promise.resolve();
+
+async function loadScanic(): Promise<typeof import("scanic")> {
+  if (!scanicPromise) {
+    scanicPromise = import("scanic").catch((error) => {
+      scanicPromise = null;
+      throw error;
+    });
+  }
+  return scanicPromise;
+}
+
+function runSerialized<T>(task: () => Promise<T>): Promise<T> {
+  const run = scanQueue.catch(() => undefined).then(task);
+  scanQueue = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
+}
+
+function runScanic<T>(task: () => Promise<T>): Promise<T> {
+  return runSerialized(async () => {
+    const originalTable = console.table;
+    console.table = (() => {}) as typeof console.table;
+    try {
+      return await task();
+    } finally {
+      console.table = originalTable;
+    }
+  });
+}
+
+async function getScanner(): Promise<Scanner> {
+  if (!scannerPromise) {
+    scannerPromise = (async () => {
+      const scanic = await loadScanic();
+      const scanner = new scanic.Scanner({
+        detector: "classical",
+        mode: "detect",
+        output: "canvas",
+      });
+      await scanner.initialize();
+      return scanner;
+    })().catch((error) => {
+      scannerPromise = null;
+      throw error;
+    });
+  }
+  return scannerPromise;
+}
+
+function defaultInsetCorners(
+  width: number,
+  height: number,
+  insetRatio = 0.06,
+): CornerPoints {
+  const inset = Math.max(8, Math.min(width, height) * insetRatio);
+  return {
+    topLeft: { x: inset, y: inset },
+    topRight: { x: width - inset, y: inset },
+    bottomRight: { x: width - inset, y: height - inset },
+    bottomLeft: { x: inset, y: height - inset },
+  };
+}
+
+function toScanCorners(corners: CornerPoints): WebScanCorners {
+  return {
+    topLeft: { x: corners.topLeft.x, y: corners.topLeft.y },
+    topRight: { x: corners.topRight.x, y: corners.topRight.y },
+    bottomRight: { x: corners.bottomRight.x, y: corners.bottomRight.y },
+    bottomLeft: { x: corners.bottomLeft.x, y: corners.bottomLeft.y },
+  };
+}
+
+export async function warmUpWebDocumentScanner(): Promise<void> {
+  await getScanner();
+}
+
+export async function detectDocumentInVideo(
+  video: HTMLVideoElement,
+  options?: WebScanDetectOptions,
+): Promise<WebDocumentDetection> {
+  try {
+    const scanner = await getScanner();
+    const result = await runScanic(() =>
+      scanner.scan(video, {
+        detector: "classical",
+        mode: "detect",
+        output: "canvas",
+        maxProcessingDimension: options?.maxProcessingDimension,
+        minDetectionConfidence: options?.minConfidence,
+      }),
+    );
+
+    return {
+      success: Boolean(result.success && result.corners),
+      corners: result.corners ? toScanCorners(result.corners) : null,
+      confidence: result.confidence ?? null,
+      isValid: result.isValid ?? null,
+      message: result.message,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      corners: null,
+      confidence: null,
+      isValid: null,
+      message:
+        error instanceof Error
+          ? error.message
+          : "No se pudo detectar el documento",
+    };
+  }
+}
+
+export function constrainCanvasToMaxDimension(
+  canvas: HTMLCanvasElement,
+  maxDimension = WEB_SCAN_MAX_IMAGE_DIMENSION,
+): HTMLCanvasElement {
+  const longestSide = Math.max(canvas.width, canvas.height);
+  if (!canvas.width || !canvas.height || longestSide <= maxDimension) {
+    return canvas;
+  }
+
+  const scale = maxDimension / longestSide;
+  const width = Math.max(1, Math.round(canvas.width * scale));
+  const height = Math.max(1, Math.round(canvas.height * scale));
+  const constrained = document.createElement("canvas");
+  constrained.width = width;
+  constrained.height = height;
+
+  const context = constrained.getContext("2d", { alpha: false });
+  if (!context) return canvas;
+
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  context.imageSmoothingEnabled = true;
+  context.imageSmoothingQuality = "high";
+  context.drawImage(canvas, 0, 0, width, height);
+  return constrained;
+}
+
+export async function extractDocumentFromCanvas(
+  source: HTMLCanvasElement,
+  corners: WebScanCorners | null,
+  maxDimension = WEB_SCAN_MAX_IMAGE_DIMENSION,
+): Promise<HTMLCanvasElement | null> {
+  if (!corners) return null;
+
+  try {
+    const scanner = await getScanner();
+    const result = await runScanic(() =>
+      scanner.extract(source, corners as CornerPoints, {
+        detector: "classical",
+        output: "canvas",
+      }),
+    );
+
+    if (!result.success || !(result.output instanceof HTMLCanvasElement)) {
+      return null;
+    }
+
+    const raw = result.output;
+    const constrained = constrainCanvasToMaxDimension(raw, maxDimension);
+    if (constrained !== raw) {
+      releaseCanvas(raw);
+    }
+    return constrained;
+  } catch (error) {
+    console.warn("[capture] No se pudo extraer el documento en web", error);
+    return null;
+  }
+}
+
+export function videoFrameToCanvas(
+  video: HTMLVideoElement,
+  maxDimension = WEB_SCAN_MAX_IMAGE_DIMENSION,
+): HTMLCanvasElement | null {
+  if (!video.videoWidth || !video.videoHeight) return null;
+
+  const scale = Math.min(
+    1,
+    maxDimension / Math.max(video.videoWidth, video.videoHeight),
+  );
+  const width = Math.max(1, Math.round(video.videoWidth * scale));
+  const height = Math.max(1, Math.round(video.videoHeight * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+
+  const context = canvas.getContext("2d", { alpha: false });
+  if (!context) {
+    releaseCanvas(canvas);
+    return null;
+  }
+
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, width, height);
+  context.drawImage(video, 0, 0, width, height);
+  return canvas;
+}
+
+export async function canvasToJpegBlob(
+  canvas: HTMLCanvasElement,
+): Promise<Blob | null> {
+  if (!canvas.width || !canvas.height) return null;
+
+  return new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, "image/jpeg", WEB_SCAN_JPEG_QUALITY);
+  });
+}
+
+export function releaseCanvas(canvas: HTMLCanvasElement | null | undefined): void {
+  if (!canvas) return;
+  canvas.width = 0;
+  canvas.height = 0;
+}
+
+export async function createWebCornerEditor(
+  options: WebCornerEditorOptions,
+): Promise<WebCornerEditorHandle | null> {
+  try {
+    const scanic = await loadScanic();
+    const initialCorners =
+      options.corners ??
+      defaultInsetCorners(options.image.width, options.image.height);
+    const editor = scanic.createCornerEditor({
+      container: options.container,
+      image: options.image,
+      corners: initialCorners,
+      magnifier: { enabled: true },
+      toolbar: {
+        enabled: true,
+        labels: {
+          reset: "Restablecer",
+          cancel: "Cancelar",
+          apply: "Aplicar",
+        },
+      },
+      theme: {
+        accent: "#3B82F6",
+        edgeColor: "#60A5FA",
+        mask: "rgba(2, 6, 23, 0.55)",
+        handleColor: "#ffffff",
+        handleRingColor: "#3B82F6",
+        surface: "rgba(15, 23, 42, 0.92)",
+        surfaceColor: "#e2e8f0",
+        radius: "12px",
+      },
+      handleHitArea: 44,
+      onConfirm: (corners) => options.onConfirm(toScanCorners(corners)),
+      onCancel: options.onCancel,
+    });
+
+    return {
+      destroy: () => editor.destroy(),
+    };
+  } catch (error) {
+    console.warn("[capture] No se pudo crear el editor de bordes", error);
+    return null;
+  }
+}
