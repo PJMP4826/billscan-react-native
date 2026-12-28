@@ -1,8 +1,9 @@
 import { CaptureWebSource } from "@/src/features/capture/domain/enums/capture-web-source.enum";
 import { CapturedImage } from "@/src/features/capture/domain/value_objects/captured-image.value_object";
 import { createCaptureService } from "@/src/features/capture/infrastructure/factories/capture-service.factory";
+import { revokeCapturedImageUrls } from "@/src/features/capture/infrastructure/services/web-image-compressor";
 import { CaptureImageError } from "@/src/shared/errors/CaptureImageError";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface UseCaptureReturn {
   images: CapturedImage[];
@@ -17,6 +18,12 @@ export function useCapture(): UseCaptureReturn {
   const [images, setImages] = useState<CapturedImage[]>([]);
   const [isCapturing, setIsCapturing] = useState(false);
   const [error, setError] = useState<CaptureImageError | null>(null);
+
+  useEffect(() => {
+    return () => {
+      revokeCapturedImageUrls(images);
+    };
+  }, [images]);
 
   const capture = async (webSource?: CaptureWebSource) => {
     try {

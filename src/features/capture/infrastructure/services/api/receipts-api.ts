@@ -15,7 +15,14 @@ const buildFormData = async (
 
   for (const image of images) {
     if (Platform.OS === "web") {
-      const blob = await fetch(image.uri).then((r) => r.blob());
+      let blob: Blob | undefined = image.blob;
+      if (!blob) {
+        const response = await fetch(image.uri);
+        blob = await response.blob();
+      }
+      if (!blob) {
+        throw new Error("No se pudo preparar la imagen para enviar.");
+      }
       formData.append("files[]", blob, image.fileName);
     } else {
       formData.append("files[]", {

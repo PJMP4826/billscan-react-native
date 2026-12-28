@@ -7,4 +7,5 @@ export interface CapturedImage {
   fileSize?: number;
   base64?: string;
   exif?: Record<string, any>;
+  blob?: Blob;
 }
