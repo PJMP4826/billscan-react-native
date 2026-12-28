@@ -2,6 +2,7 @@ import type { CornerPoints, Scanner } from "scanic";
 import {
   WEB_SCAN_DETECTOR,
   WEB_SCAN_JPEG_QUALITY,
+  WEB_SCAN_LIBRARY_URL,
   WEB_SCAN_MAX_IMAGE_DIMENSION,
   WEB_SCAN_ML_ASSET_BASE_URL,
   WEB_SCAN_ML_FETCH_TIMEOUT_MS,
@@ -29,7 +30,14 @@ const ML_OPTIONS = {
 
 async function loadScanic(): Promise<typeof import("scanic")> {
   if (!scanicPromise) {
-    scanicPromise = import("scanic").catch((error) => {
+    const baseUrl =
+      typeof window !== "undefined" ? window.location.href : WEB_SCAN_LIBRARY_URL;
+    const moduleUrl = new URL(WEB_SCAN_LIBRARY_URL, baseUrl).href;
+    scanicPromise = (
+      import(/* webpackIgnore: true */ moduleUrl) as Promise<
+        typeof import("scanic")
+      >
+    ).catch((error) => {
       scanicPromise = null;
       throw error;
     });
