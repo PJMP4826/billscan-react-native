@@ -39,6 +39,7 @@ type ScannerPhase =
   | "extracting"
   | "review"
   | "adjusting"
+  | "fallback"
   | "error";
 
 interface ReviewState {
@@ -199,6 +200,7 @@ function WebScannerSession({
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<ScannerPhase>("initializing");
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [scannerReady, setScannerReady] = useState(false);
   const [hasDocument, setHasDocument] = useState(false);
   const [processingLabel, setProcessingLabel] = useState(
     "Procesando documento…",
@@ -227,6 +229,7 @@ function WebScannerSession({
   const smoothedCornersRef = useRef<WebScanCorners | null>(null);
   const lastDetectionAtRef = useRef(0);
   const hasDocRef = useRef(false);
+  const fallbackTriggeredRef = useRef(false);
 
   const reviewRef = useRef<ReviewState | null>(null);
   const editorHostRef = useRef<View>(null);
@@ -305,6 +308,19 @@ function WebScannerSession({
       video.srcObject = null;
     }
   }, []);
+
+  const triggerAutomaticFallback = useCallback(() => {
+    if (fallbackTriggeredRef.current) return;
+    fallbackTriggeredRef.current = true;
+    sessionIdRef.current += 1;
+    stopLoop();
+    stopCameraStream();
+    setPhaseSafe("fallback");
+    void onFallbackRef.current();
+  }, [setPhaseSafe, stopCameraStream, stopLoop]);
+
+  const triggerAutomaticFallbackRef = useRef(triggerAutomaticFallback);
+  triggerAutomaticFallbackRef.current = triggerAutomaticFallback;
 
   const drawOverlay = useCallback((corners: WebScanCorners | null) => {
     const host = stageHostRef.current as unknown as HTMLElement | null;
@@ -479,9 +495,22 @@ function WebScannerSession({
             mountedRef.current &&
             phaseRef.current === "live"
           ) {
+            if (detection.fatalError) {
+              triggerAutomaticFallbackRef.current();
+              return;
+            }
             applyDetectionRef.current(detection);
           }
-        } catch {
+        } catch (error) {
+          console.warn("[capture] Error en la detección web", error);
+          if (
+            loopRunningRef.current &&
+            sessionIdRef.current === sessionId &&
+            mountedRef.current &&
+            phaseRef.current === "live"
+          ) {
+            triggerAutomaticFallbackRef.current();
+          }
         } finally {
           scanInFlightRef.current = false;
           scheduleNext();
@@ -497,7 +526,9 @@ function WebScannerSession({
     const sessionId = ++sessionIdRef.current;
     stopLoop();
     stopCameraStream();
+    fallbackTriggeredRef.current = false;
     setCameraError(null);
+    setScannerReady(false);
     setHasDocument(false);
     hasDocRef.current = false;
     smoothedCornersRef.current = null;
@@ -524,12 +555,14 @@ function WebScannerSession({
       return;
     }
 
-    const warmupPromise = warmUpWebDocumentScanner();
+    const warmupPromise = warmUpWebDocumentScanner()
+      .then(() => ({ ok: true as const }))
+      .catch((error: unknown) => ({ ok: false as const, error }));
+
     let stream: MediaStream;
     try {
       stream = await requestCameraStream();
     } catch (error) {
-      warmupPromise.catch(() => undefined);
       if (sessionIdRef.current !== sessionId || !mountedRef.current) return;
       stopCameraStream();
       setCameraError(describeCameraError(error));
@@ -564,13 +597,29 @@ function WebScannerSession({
       try {
         await video.play();
       } catch {}
-      await warmupPromise;
       if (sessionIdRef.current !== sessionId || !mountedRef.current) {
         stopCameraStream();
         return;
       }
+
       setPhaseSafe("live");
       drawOverlay(null);
+
+      const warmupResult = await warmupPromise;
+      if (sessionIdRef.current !== sessionId || !mountedRef.current) {
+        stopCameraStream();
+        return;
+      }
+      if (!warmupResult.ok) {
+        console.warn(
+          "[capture] No se pudo iniciar el detector ML",
+          warmupResult.error,
+        );
+        triggerAutomaticFallback();
+        return;
+      }
+
+      setScannerReady(true);
       startDetectionLoop(sessionId);
     } catch (error) {
       if (sessionIdRef.current !== sessionId || !mountedRef.current) {
@@ -587,6 +636,7 @@ function WebScannerSession({
     startDetectionLoop,
     stopCameraStream,
     stopLoop,
+    triggerAutomaticFallback,
   ]);
 
   const handleShutter = useCallback(() => {
@@ -799,16 +849,23 @@ function WebScannerSession({
   }, []);
 
   const handleClose = useCallback(() => {
-    if (phaseRef.current === "extracting") return;
+    if (
+      phaseRef.current === "extracting" ||
+      phaseRef.current === "fallback"
+    ) {
+      return;
+    }
     onCloseRef.current();
   }, []);
 
   const handleFallback = useCallback(() => {
+    fallbackTriggeredRef.current = true;
     sessionIdRef.current += 1;
     stopLoop();
     stopCameraStream();
+    setPhaseSafe("fallback");
     void onFallbackRef.current();
-  }, [stopCameraStream, stopLoop]);
+  }, [setPhaseSafe, stopCameraStream, stopLoop]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -1019,9 +1076,11 @@ function WebScannerSession({
                     ]}
                   />
                   <Text style={styles.hintText}>
-                    {hasDocument
-                      ? "Documento detectado"
-                      : "Apunta al recibo y mantén los bordes visibles"}
+                    {!scannerReady
+                      ? "Preparando escáner…"
+                      : hasDocument
+                        ? "Documento detectado"
+                        : "Apunta al recibo y mantén los bordes visibles"}
                   </Text>
                 </View>
                 <Pressable
@@ -1036,9 +1095,11 @@ function WebScannerSession({
                   <View style={styles.shutterInner} />
                 </Pressable>
                 <Text style={styles.liveCaption}>
-                  {hasDocument
-                    ? "Toca para capturar"
-                    : "También puedes capturar y ajustar después"}
+                  {!scannerReady
+                    ? "Puedes capturar y ajustar después"
+                    : hasDocument
+                      ? "Toca para capturar"
+                      : "También puedes capturar y ajustar después"}
                 </Text>
               </View>
             ) : null}
@@ -1055,6 +1116,22 @@ function WebScannerSession({
             <Text style={styles.processingTitle}>{processingLabel}</Text>
             <Text style={styles.processingSubtitle}>
               Esto tarda solo un momento
+            </Text>
+          </View>
+        ) : null}
+
+        {phase === "fallback" ? (
+          <View
+            style={[
+              styles.processingPanel,
+              { paddingBottom: insets.bottom },
+            ]}>
+            <ActivityIndicator color="#60A5FA" size="large" />
+            <Text style={styles.processingTitle}>
+              Abriendo cámara del navegador…
+            </Text>
+            <Text style={styles.processingSubtitle}>
+              No se pudo iniciar el detector de documentos
             </Text>
           </View>
         ) : null}

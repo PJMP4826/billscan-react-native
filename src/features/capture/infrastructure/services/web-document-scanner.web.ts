@@ -1,5 +1,12 @@
 import type { CornerPoints, Scanner } from "scanic";
-import { WEB_SCAN_JPEG_QUALITY, WEB_SCAN_MAX_IMAGE_DIMENSION } from "./web-document-scanner.constants";
+import {
+  WEB_SCAN_DETECTOR,
+  WEB_SCAN_JPEG_QUALITY,
+  WEB_SCAN_MAX_IMAGE_DIMENSION,
+  WEB_SCAN_ML_ASSET_BASE_URL,
+  WEB_SCAN_ML_FETCH_TIMEOUT_MS,
+  WEB_SCAN_ML_MIN_SCORE,
+} from "./web-document-scanner.constants";
 import type {
   WebCornerEditorHandle,
   WebCornerEditorOptions,
@@ -9,8 +16,16 @@ import type {
 } from "./web-document-scanner.types";
 
 let scanicPromise: Promise<typeof import("scanic")> | null = null;
-let scannerPromise: Promise<Scanner> | null = null;
+let mlScannerPromise: Promise<Scanner> | null = null;
+let extractScannerPromise: Promise<Scanner> | null = null;
 let scanQueue: Promise<unknown> = Promise.resolve();
+
+const ML_OPTIONS = {
+  assetBaseUrl: WEB_SCAN_ML_ASSET_BASE_URL,
+  modelFetchTimeoutMs: WEB_SCAN_ML_FETCH_TIMEOUT_MS,
+  minScore: WEB_SCAN_ML_MIN_SCORE,
+  numThreads: 1,
+} as const;
 
 async function loadScanic(): Promise<typeof import("scanic")> {
   if (!scanicPromise) {
@@ -43,23 +58,43 @@ function runScanic<T>(task: () => Promise<T>): Promise<T> {
   });
 }
 
-async function getScanner(): Promise<Scanner> {
-  if (!scannerPromise) {
-    scannerPromise = (async () => {
+async function getMlScanner(): Promise<Scanner> {
+  if (!mlScannerPromise) {
+    mlScannerPromise = (async () => {
+      const scanic = await loadScanic();
+      const scanner = new scanic.Scanner({
+        detector: WEB_SCAN_DETECTOR,
+        mode: "detect",
+        output: "canvas",
+        ml: ML_OPTIONS,
+      });
+      await scanner.initialize();
+      return scanner;
+    })().catch((error) => {
+      mlScannerPromise = null;
+      throw error;
+    });
+  }
+  return mlScannerPromise;
+}
+
+async function getExtractScanner(): Promise<Scanner> {
+  if (!extractScannerPromise) {
+    extractScannerPromise = (async () => {
       const scanic = await loadScanic();
       const scanner = new scanic.Scanner({
         detector: "classical",
-        mode: "detect",
+        mode: "extract",
         output: "canvas",
       });
       await scanner.initialize();
       return scanner;
     })().catch((error) => {
-      scannerPromise = null;
+      extractScannerPromise = null;
       throw error;
     });
   }
-  return scannerPromise;
+  return extractScannerPromise;
 }
 
 function defaultInsetCorners(
@@ -85,8 +120,35 @@ function toScanCorners(corners: CornerPoints): WebScanCorners {
   };
 }
 
+async function verifyMlScanner(scanner: Scanner): Promise<void> {
+  const probe = document.createElement("canvas");
+  probe.width = 64;
+  probe.height = 64;
+  const context = probe.getContext("2d");
+  if (!context) {
+    throw new Error("No se pudo preparar el detector de documentos.");
+  }
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, probe.width, probe.height);
+
+  await runScanic(() =>
+    scanner.scan(probe, {
+      detector: WEB_SCAN_DETECTOR,
+      mode: "detect",
+      output: "canvas",
+      ml: ML_OPTIONS,
+    }),
+  );
+}
+
 export async function warmUpWebDocumentScanner(): Promise<void> {
-  await getScanner();
+  const scanner = await getMlScanner();
+  try {
+    await verifyMlScanner(scanner);
+  } catch (error) {
+    mlScannerPromise = null;
+    throw error;
+  }
 }
 
 export async function detectDocumentInVideo(
@@ -94,12 +156,13 @@ export async function detectDocumentInVideo(
   options?: WebScanDetectOptions,
 ): Promise<WebDocumentDetection> {
   try {
-    const scanner = await getScanner();
+    const scanner = await getMlScanner();
     const result = await runScanic(() =>
       scanner.scan(video, {
-        detector: "classical",
+        detector: WEB_SCAN_DETECTOR,
         mode: "detect",
         output: "canvas",
+        ml: ML_OPTIONS,
         maxProcessingDimension: options?.maxProcessingDimension,
         minDetectionConfidence: options?.minConfidence,
       }),
@@ -113,15 +176,17 @@ export async function detectDocumentInVideo(
       message: result.message,
     };
   } catch (error) {
+    const message =
+      error instanceof Error
+        ? error.message
+        : "No se pudo cargar el detector de documentos";
     return {
       success: false,
       corners: null,
       confidence: null,
       isValid: null,
-      message:
-        error instanceof Error
-          ? error.message
-          : "No se pudo detectar el documento",
+      message,
+      fatalError: message,
     };
   }
 }
@@ -161,7 +226,7 @@ export async function extractDocumentFromCanvas(
   if (!corners) return null;
 
   try {
-    const scanner = await getScanner();
+    const scanner = await getExtractScanner();
     const result = await runScanic(() =>
       scanner.extract(source, corners as CornerPoints, {
         detector: "classical",

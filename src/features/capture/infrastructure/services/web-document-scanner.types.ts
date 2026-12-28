@@ -16,6 +16,7 @@ export interface WebDocumentDetection {
   confidence: number | null;
   isValid: boolean | null;
   message: string;
+  fatalError?: string;
 }
 
 export interface WebScanDetectOptions {

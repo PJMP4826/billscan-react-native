@@ -3,3 +3,7 @@ export const WEB_SCAN_JPEG_QUALITY = 0.8;
 export const WEB_LIVE_DETECT_INTERVAL_MS = 110;
 export const WEB_LIVE_MAX_PROCESSING_DIMENSION = 640;
 export const WEB_LIVE_MIN_DETECTION_CONFIDENCE = 0.5;
+export const WEB_SCAN_DETECTOR = "ml" as const;
+export const WEB_SCAN_ML_ASSET_BASE_URL = "/assets/scanic-ml/";
+export const WEB_SCAN_ML_FETCH_TIMEOUT_MS = 15000;
+export const WEB_SCAN_ML_MIN_SCORE = 0.5;

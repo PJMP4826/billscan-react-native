@@ -52,6 +52,22 @@ module.exports = {
       },
     },
     {
+      urlPattern: ({ url }) =>
+        url.origin === self.location.origin &&
+        url.pathname === "/assets/scanic-ml/doccornernet_lean.bin",
+      handler: "CacheFirst",
+      options: {
+        cacheName: "scanic-ml",
+        expiration: {
+          maxEntries: 1,
+          maxAgeSeconds: 365 * 24 * 60 * 60,
+        },
+        cacheableResponse: {
+          statuses: [0, 200],
+        },
+      },
+    },
+    {
       urlPattern: ({ request }) => request.destination === "image",
       handler: "CacheFirst",
       options: {
