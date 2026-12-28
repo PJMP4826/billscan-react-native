@@ -2,14 +2,13 @@ import type {
   WebCornerEditorHandle,
   WebCornerEditorOptions,
   WebDocumentDetection,
-  WebScanDetectOptions,
+  WebDocumentExtraction,
 } from "./web-document-scanner.types";
 
 export async function warmUpWebDocumentScanner(): Promise<void> {}
 
 export async function detectDocumentInVideo(
   _video: HTMLVideoElement,
-  _options?: WebScanDetectOptions,
 ): Promise<WebDocumentDetection> {
   return {
     success: false,
@@ -25,6 +24,13 @@ export async function extractDocumentFromCanvas(
   _corners: WebCornerEditorOptions["corners"],
   _maxDimension?: number,
 ): Promise<HTMLCanvasElement | null> {
+  return null;
+}
+
+export async function extractDocumentWithMl(
+  _source: HTMLCanvasElement,
+  _maxDimension?: number,
+): Promise<WebDocumentExtraction | null> {
   return null;
 }
 

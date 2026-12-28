@@ -19,9 +19,9 @@ export interface WebDocumentDetection {
   fatalError?: string;
 }
 
-export interface WebScanDetectOptions {
-  maxProcessingDimension?: number;
-  minConfidence?: number;
+export interface WebDocumentExtraction {
+  canvas: HTMLCanvasElement;
+  corners: WebScanCorners;
 }
 
 export interface WebCornerEditorOptions {

@@ -1,8 +1,6 @@
 import type { CapturedImage } from "@/src/features/capture/domain/value_objects/captured-image.value_object";
 import {
   WEB_LIVE_DETECT_INTERVAL_MS,
-  WEB_LIVE_MAX_PROCESSING_DIMENSION,
-  WEB_LIVE_MIN_DETECTION_CONFIDENCE,
   WEB_SCAN_MAX_IMAGE_DIMENSION,
 } from "@/src/features/capture/infrastructure/services/web-document-scanner.constants";
 import {
@@ -10,6 +8,7 @@ import {
   createWebCornerEditor,
   detectDocumentInVideo,
   extractDocumentFromCanvas,
+  extractDocumentWithMl,
   releaseCanvas,
   videoFrameToCanvas,
   warmUpWebDocumentScanner,
@@ -80,26 +79,6 @@ function scaleCorners(
     topRight: scalePoint(corners.topRight),
     bottomRight: scalePoint(corners.bottomRight),
     bottomLeft: scalePoint(corners.bottomLeft),
-  };
-}
-
-function lerpCorners(
-  previous: WebScanCorners,
-  next: WebScanCorners,
-  alpha: number,
-): WebScanCorners {
-  const lerpPoint = (
-    from: { x: number; y: number },
-    to: { x: number; y: number },
-  ) => ({
-    x: from.x + (to.x - from.x) * alpha,
-    y: from.y + (to.y - from.y) * alpha,
-  });
-  return {
-    topLeft: lerpPoint(previous.topLeft, next.topLeft),
-    topRight: lerpPoint(previous.topRight, next.topRight),
-    bottomRight: lerpPoint(previous.bottomRight, next.bottomRight),
-    bottomLeft: lerpPoint(previous.bottomLeft, next.bottomLeft),
   };
 }
 
@@ -226,8 +205,6 @@ function WebScannerSession({
   const scanInFlightRef = useRef(false);
   const sessionIdRef = useRef(0);
   const lastCornersRef = useRef<WebScanCorners | null>(null);
-  const smoothedCornersRef = useRef<WebScanCorners | null>(null);
-  const lastDetectionAtRef = useRef(0);
   const hasDocRef = useRef(false);
   const fallbackTriggeredRef = useRef(false);
 
@@ -362,72 +339,101 @@ function WebScannerSession({
       mapPoint(corners.bottomLeft),
     ];
 
+    const minSide = Math.min(
+      Math.hypot(
+        points[1].x - points[0].x,
+        points[1].y - points[0].y,
+      ),
+      Math.hypot(
+        points[3].x - points[0].x,
+        points[3].y - points[0].y,
+      ),
+    );
+    const arm = Math.max(14, Math.min(minSide * 0.18, 48));
+
+    const tracePage = () => {
+      context.moveTo(points[0].x, points[0].y);
+      for (let index = 1; index < points.length; index += 1) {
+        context.lineTo(points[index].x, points[index].y);
+      }
+      context.closePath();
+    };
+
     context.save();
-    context.fillStyle = "rgba(2, 6, 23, 0.5)";
+
     context.beginPath();
     context.rect(0, 0, width, height);
-    context.moveTo(points[0].x, points[0].y);
-    for (let index = 1; index < points.length; index += 1) {
-      context.lineTo(points[index].x, points[index].y);
-    }
-    context.closePath();
+    tracePage();
+    context.fillStyle = "rgba(7, 8, 12, 0.42)";
     context.fill("evenodd");
-    context.restore();
 
-    context.save();
-    context.strokeStyle = "#60A5FA";
-    context.lineWidth = 2.5;
-    context.lineJoin = "round";
     context.beginPath();
-    context.moveTo(points[0].x, points[0].y);
-    for (let index = 1; index < points.length; index += 1) {
-      context.lineTo(points[index].x, points[index].y);
-    }
-    context.closePath();
+    tracePage();
+    context.fillStyle = "rgba(129, 140, 248, 0.08)";
+    context.fill();
+    context.lineWidth = 1.25;
+    context.strokeStyle = "rgba(255, 255, 255, 0.55)";
     context.stroke();
-    context.restore();
 
-    for (const point of points) {
+    const cornerDefs: Array<[number, number, number]> = [
+      [0, 1, 3],
+      [1, 0, 2],
+      [2, 1, 3],
+      [3, 0, 2],
+    ];
+
+    context.lineCap = "round";
+    context.lineJoin = "round";
+
+    for (const [pointIndex, firstIndex, secondIndex] of cornerDefs) {
+      const point = points[pointIndex];
+      const first = points[firstIndex];
+      const second = points[secondIndex];
+      const firstX = first.x - point.x;
+      const firstY = first.y - point.y;
+      const firstLength = Math.hypot(firstX, firstY) || 1;
+      const secondX = second.x - point.x;
+      const secondY = second.y - point.y;
+      const secondLength = Math.hypot(secondX, secondY) || 1;
+
+      const ax = point.x + (firstX / firstLength) * arm;
+      const ay = point.y + (firstY / firstLength) * arm;
+      const bx = point.x + (secondX / secondLength) * arm;
+      const by = point.y + (secondY / secondLength) * arm;
+
       context.beginPath();
-      context.arc(point.x, point.y, 7, 0, Math.PI * 2);
-      context.fillStyle = "#ffffff";
-      context.fill();
-      context.lineWidth = 2;
-      context.strokeStyle = "#3B82F6";
+      context.moveTo(ax, ay);
+      context.lineTo(point.x, point.y);
+      context.lineTo(bx, by);
+      context.lineWidth = 3.5;
+      context.strokeStyle = "#ffffff";
+      context.shadowColor = "rgba(129, 140, 248, 0.9)";
+      context.shadowBlur = 10;
       context.stroke();
+      context.shadowBlur = 0;
     }
+
+    context.restore();
   }, []);
 
   const applyDetection = useCallback(
     (detection: WebDocumentDetection) => {
-      const now = performance.now();
       if (detection.success && detection.corners) {
-        const previous = smoothedCornersRef.current;
-        const smoothed = previous
-          ? lerpCorners(previous, detection.corners, 0.35)
-          : detection.corners;
-        smoothedCornersRef.current = smoothed;
-        lastCornersRef.current = smoothed;
-        lastDetectionAtRef.current = now;
+        lastCornersRef.current = detection.corners;
         if (!hasDocRef.current) {
           hasDocRef.current = true;
           setHasDocument(true);
         }
-        drawOverlay(smoothed);
+        drawOverlay(detection.corners);
         return;
       }
 
-      if (now - lastDetectionAtRef.current > 700) {
-        if (hasDocRef.current) {
-          hasDocRef.current = false;
-          setHasDocument(false);
-        }
-        smoothedCornersRef.current = null;
-        lastCornersRef.current = null;
-        drawOverlay(null);
-      } else if (smoothedCornersRef.current) {
-        drawOverlay(smoothedCornersRef.current);
+      if (hasDocRef.current) {
+        hasDocRef.current = false;
+        setHasDocument(false);
       }
+      lastCornersRef.current = null;
+      drawOverlay(null);
     },
     [drawOverlay],
   );
@@ -450,7 +456,8 @@ function WebScannerSession({
           return;
         }
 
-        const scheduleNext = () => {
+        const tickStartedAt = performance.now();
+        const scheduleNext = (elapsedMs = 0) => {
           if (
             !loopRunningRef.current ||
             sessionIdRef.current !== sessionId
@@ -459,11 +466,14 @@ function WebScannerSession({
           }
           const hidden =
             typeof document !== "undefined" && document.hidden;
+          const delay = hidden
+            ? 500
+            : Math.max(0, WEB_LIVE_DETECT_INTERVAL_MS - elapsedMs);
           loopTimerRef.current = window.setTimeout(
             () => {
               void tick();
             },
-            hidden ? 500 : WEB_LIVE_DETECT_INTERVAL_MS,
+            delay,
           );
         };
 
@@ -485,10 +495,7 @@ function WebScannerSession({
 
         scanInFlightRef.current = true;
         try {
-          const detection = await detectDocumentInVideo(video, {
-            maxProcessingDimension: WEB_LIVE_MAX_PROCESSING_DIMENSION,
-            minConfidence: WEB_LIVE_MIN_DETECTION_CONFIDENCE,
-          });
+          const detection = await detectDocumentInVideo(video);
           if (
             loopRunningRef.current &&
             sessionIdRef.current === sessionId &&
@@ -513,7 +520,7 @@ function WebScannerSession({
           }
         } finally {
           scanInFlightRef.current = false;
-          scheduleNext();
+          scheduleNext(performance.now() - tickStartedAt);
         }
       };
 
@@ -531,9 +538,7 @@ function WebScannerSession({
     setScannerReady(false);
     setHasDocument(false);
     hasDocRef.current = false;
-    smoothedCornersRef.current = null;
     lastCornersRef.current = null;
-    lastDetectionAtRef.current = 0;
     drawOverlay(null);
     setPhaseSafe("initializing");
 
@@ -655,14 +660,12 @@ function WebScannerSession({
 
     const scaleX = frameCanvas.width / video.videoWidth;
     const scaleY = frameCanvas.height / video.videoHeight;
-    const liveCorners =
-      lastCornersRef.current ?? smoothedCornersRef.current;
-    const cornersToUse = liveCorners
+    const liveCorners = lastCornersRef.current;
+    const fallbackCorners = liveCorners
       ? scaleCorners(liveCorners, scaleX, scaleY)
       : null;
 
     stopCameraStream();
-    smoothedCornersRef.current = null;
     lastCornersRef.current = null;
     hasDocRef.current = false;
     setHasDocument(false);
@@ -674,11 +677,26 @@ function WebScannerSession({
     void (async () => {
       try {
         let outputCanvas: HTMLCanvasElement | null = null;
-        if (cornersToUse) {
+        let finalCorners = fallbackCorners;
+
+        try {
+          const mlExtraction = await extractDocumentWithMl(
+            frameCanvas,
+            WEB_SCAN_MAX_IMAGE_DIMENSION,
+          );
+          if (mlExtraction) {
+            outputCanvas = mlExtraction.canvas;
+            finalCorners = mlExtraction.corners;
+          }
+        } catch {
+          outputCanvas = null;
+        }
+
+        if (!outputCanvas && fallbackCorners) {
           try {
             outputCanvas = await extractDocumentFromCanvas(
               frameCanvas,
-              cornersToUse,
+              fallbackCorners,
               WEB_SCAN_MAX_IMAGE_DIMENSION,
             );
           } catch {
@@ -724,12 +742,12 @@ function WebScannerSession({
           width,
           height,
           sourceCanvas: frameCanvas,
-          corners: cornersToUse,
+          corners: finalCorners,
           extracted,
         });
         setReviewNotice(
           !extracted
-            ? cornersToUse
+            ? finalCorners
               ? "No se pudo recortar automáticamente. Puedes ajustar las esquinas o usar la foto completa."
               : "No detectamos el documento. Puedes ajustar las esquinas o usar la foto completa."
             : null,
@@ -911,7 +929,7 @@ function WebScannerSession({
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(() => {
             if (phaseRef.current === "live") {
-              drawOverlay(smoothedCornersRef.current);
+              drawOverlay(lastCornersRef.current);
             }
           })
         : null;

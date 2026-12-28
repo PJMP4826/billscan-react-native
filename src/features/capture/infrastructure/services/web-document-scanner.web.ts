@@ -12,8 +12,8 @@ import type {
   WebCornerEditorHandle,
   WebCornerEditorOptions,
   WebDocumentDetection,
+  WebDocumentExtraction,
   WebScanCorners,
-  WebScanDetectOptions,
 } from "./web-document-scanner.types";
 
 let scanicPromise: Promise<typeof import("scanic")> | null = null;
@@ -161,7 +161,6 @@ export async function warmUpWebDocumentScanner(): Promise<void> {
 
 export async function detectDocumentInVideo(
   video: HTMLVideoElement,
-  options?: WebScanDetectOptions,
 ): Promise<WebDocumentDetection> {
   try {
     const scanner = await getMlScanner();
@@ -171,8 +170,6 @@ export async function detectDocumentInVideo(
         mode: "detect",
         output: "canvas",
         ml: ML_OPTIONS,
-        maxProcessingDimension: options?.maxProcessingDimension,
-        minDetectionConfidence: options?.minConfidence,
       }),
     );
 
@@ -224,6 +221,47 @@ export function constrainCanvasToMaxDimension(
   context.imageSmoothingQuality = "high";
   context.drawImage(canvas, 0, 0, width, height);
   return constrained;
+}
+
+export async function extractDocumentWithMl(
+  source: HTMLCanvasElement,
+  maxDimension = WEB_SCAN_MAX_IMAGE_DIMENSION,
+): Promise<WebDocumentExtraction | null> {
+  try {
+    const scanner = await getMlScanner();
+    const result = await runScanic(() =>
+      scanner.scan(source, {
+        detector: WEB_SCAN_DETECTOR,
+        mode: "extract",
+        output: "canvas",
+        ml: ML_OPTIONS,
+      }),
+    );
+
+    if (
+      !result.success ||
+      !(result.output instanceof HTMLCanvasElement) ||
+      !result.corners
+    ) {
+      return null;
+    }
+
+    const raw = result.output;
+    const constrained = constrainCanvasToMaxDimension(raw, maxDimension);
+    if (constrained !== raw) {
+      releaseCanvas(raw);
+    }
+    return {
+      canvas: constrained,
+      corners: toScanCorners(result.corners),
+    };
+  } catch (error) {
+    console.warn(
+      "[capture] No se pudo extraer el documento con ML en web",
+      error,
+    );
+    return null;
+  }
 }
 
 export async function extractDocumentFromCanvas(
