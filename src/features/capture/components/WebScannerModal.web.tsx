@@ -93,9 +93,8 @@ async function requestCameraStream(): Promise<MediaStream> {
     return await navigator.mediaDevices.getUserMedia({
       audio: false,
       video: {
-        facingMode: { ideal: "environment" },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
+        facingMode: "environment",
+        width: { ideal: 1280 },
       },
     });
   } catch (error) {
@@ -202,7 +201,7 @@ function WebScannerSession({
   const streamRef = useRef<MediaStream | null>(null);
   const loopTimerRef = useRef<number | null>(null);
   const loopRunningRef = useRef(false);
-  const scanInFlightRef = useRef(false);
+  const scanInFlightRef = useRef<Promise<WebDocumentDetection> | null>(null);
   const sessionIdRef = useRef(0);
   const lastCornersRef = useRef<WebScanCorners | null>(null);
   const hasDocRef = useRef(false);
@@ -493,9 +492,10 @@ function WebScannerSession({
           return;
         }
 
-        scanInFlightRef.current = true;
+        const scanPromise = detectDocumentInVideo(video);
+        scanInFlightRef.current = scanPromise;
         try {
-          const detection = await detectDocumentInVideo(video);
+          const detection = await scanPromise;
           if (
             loopRunningRef.current &&
             sessionIdRef.current === sessionId &&
@@ -519,7 +519,9 @@ function WebScannerSession({
             triggerAutomaticFallbackRef.current();
           }
         } finally {
-          scanInFlightRef.current = false;
+          if (scanInFlightRef.current === scanPromise) {
+            scanInFlightRef.current = null;
+          }
           scheduleNext(performance.now() - tickStartedAt);
         }
       };
@@ -651,6 +653,7 @@ function WebScannerSession({
 
     sessionIdRef.current += 1;
     stopLoop();
+    const pendingDetection = scanInFlightRef.current;
 
     const frameCanvas = videoFrameToCanvas(
       video,
@@ -676,6 +679,9 @@ function WebScannerSession({
 
     void (async () => {
       try {
+        if (pendingDetection) {
+          await pendingDetection.catch(() => undefined);
+        }
         let outputCanvas: HTMLCanvasElement | null = null;
         let finalCorners = fallbackCorners;
 

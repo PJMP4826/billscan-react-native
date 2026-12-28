@@ -20,6 +20,7 @@ let scanicPromise: Promise<typeof import("scanic")> | null = null;
 let mlScannerPromise: Promise<Scanner> | null = null;
 let extractScannerPromise: Promise<Scanner> | null = null;
 let scanQueue: Promise<unknown> = Promise.resolve();
+let activeLiveScan: Promise<unknown> | null = null;
 
 const ML_OPTIONS = {
   assetBaseUrl: WEB_SCAN_ML_ASSET_BASE_URL,
@@ -54,16 +55,10 @@ function runSerialized<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-function runScanic<T>(task: () => Promise<T>): Promise<T> {
-  return runSerialized(async () => {
-    const originalTable = console.table;
-    console.table = (() => {}) as typeof console.table;
-    try {
-      return await task();
-    } finally {
-      console.table = originalTable;
-    }
-  });
+async function waitForActiveLiveScan(): Promise<void> {
+  const pending = activeLiveScan;
+  if (!pending) return;
+  await pending.catch(() => undefined);
 }
 
 async function getMlScanner(): Promise<Scanner> {
@@ -139,14 +134,15 @@ async function verifyMlScanner(scanner: Scanner): Promise<void> {
   context.fillStyle = "#ffffff";
   context.fillRect(0, 0, probe.width, probe.height);
 
-  await runScanic(() =>
-    scanner.scan(probe, {
+  await runSerialized(async () => {
+    await waitForActiveLiveScan();
+    await scanner.scan(probe, {
       detector: WEB_SCAN_DETECTOR,
       mode: "detect",
       output: "canvas",
       ml: ML_OPTIONS,
-    }),
-  );
+    });
+  });
 }
 
 export async function warmUpWebDocumentScanner(): Promise<void> {
@@ -164,22 +160,22 @@ export async function detectDocumentInVideo(
 ): Promise<WebDocumentDetection> {
   try {
     const scanner = await getMlScanner();
-    const result = await runScanic(() =>
-      scanner.scan(video, {
-        detector: WEB_SCAN_DETECTOR,
-        mode: "detect",
-        output: "canvas",
-        ml: ML_OPTIONS,
-      }),
-    );
-
-    return {
-      success: Boolean(result.success && result.corners),
-      corners: result.corners ? toScanCorners(result.corners) : null,
-      confidence: result.confidence ?? null,
-      isValid: result.isValid ?? null,
-      message: result.message,
-    };
+    const scanPromise = scanner.scan(video, { mode: "detect" });
+    activeLiveScan = scanPromise;
+    try {
+      const result = await scanPromise;
+      return {
+        success: Boolean(result.success && result.corners),
+        corners: result.corners ? toScanCorners(result.corners) : null,
+        confidence: result.confidence ?? null,
+        isValid: result.isValid ?? null,
+        message: result.message,
+      };
+    } finally {
+      if (activeLiveScan === scanPromise) {
+        activeLiveScan = null;
+      }
+    }
   } catch (error) {
     const message =
       error instanceof Error
@@ -229,14 +225,15 @@ export async function extractDocumentWithMl(
 ): Promise<WebDocumentExtraction | null> {
   try {
     const scanner = await getMlScanner();
-    const result = await runScanic(() =>
-      scanner.scan(source, {
+    const result = await runSerialized(async () => {
+      await waitForActiveLiveScan();
+      return scanner.scan(source, {
         detector: WEB_SCAN_DETECTOR,
         mode: "extract",
         output: "canvas",
         ml: ML_OPTIONS,
-      }),
-    );
+      });
+    });
 
     if (
       !result.success ||
@@ -273,12 +270,13 @@ export async function extractDocumentFromCanvas(
 
   try {
     const scanner = await getExtractScanner();
-    const result = await runScanic(() =>
-      scanner.extract(source, corners as CornerPoints, {
+    const result = await runSerialized(async () => {
+      await waitForActiveLiveScan();
+      return scanner.extract(source, corners as CornerPoints, {
         detector: "classical",
         output: "canvas",
-      }),
-    );
+      });
+    });
 
     if (!result.success || !(result.output instanceof HTMLCanvasElement)) {
       return null;
