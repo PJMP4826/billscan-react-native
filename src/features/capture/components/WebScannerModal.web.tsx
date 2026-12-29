@@ -1053,14 +1053,20 @@ function WebScannerSession({
       animationType="fade"
       onRequestClose={handleClose}
       statusBarTranslucent>
-      <View style={styles.root}>
+      <View
+        style={[
+          styles.root,
+          {
+            paddingTop: insets.top + 12,
+            paddingBottom: insets.bottom + 12,
+          },
+        ]}>
+        <View style={styles.shell}>
         <View ref={stageHostRef} style={styles.stageHost} />
 
         {phase === "initializing" || phase === "live" ? (
           <>
-            <View
-              pointerEvents="box-none"
-              style={[styles.liveTop, { paddingTop: insets.top + 12 }]}>
+            <View pointerEvents="box-none" style={styles.liveTop}>
               <Pressable
                 style={styles.iconButton}
                 onPress={handleClose}
@@ -1082,12 +1088,7 @@ function WebScannerSession({
             ) : null}
 
             {phase === "live" ? (
-              <View
-                pointerEvents="box-none"
-                style={[
-                  styles.liveBottom,
-                  { paddingBottom: insets.bottom + 20 },
-                ]}>
+              <View pointerEvents="box-none" style={styles.liveBottom}>
                 <View
                   style={[
                     styles.hintPill,
@@ -1131,11 +1132,7 @@ function WebScannerSession({
         ) : null}
 
         {phase === "extracting" ? (
-          <View
-            style={[
-              styles.processingPanel,
-              { paddingBottom: insets.bottom },
-            ]}>
+          <View style={styles.processingPanel}>
             <ActivityIndicator color="#60A5FA" size="large" />
             <Text style={styles.processingTitle}>{processingLabel}</Text>
             <Text style={styles.processingSubtitle}>
@@ -1145,11 +1142,7 @@ function WebScannerSession({
         ) : null}
 
         {phase === "fallback" ? (
-          <View
-            style={[
-              styles.processingPanel,
-              { paddingBottom: insets.bottom },
-            ]}>
+          <View style={styles.processingPanel}>
             <ActivityIndicator color="#60A5FA" size="large" />
             <Text style={styles.processingTitle}>
               Abriendo cámara del navegador…
@@ -1161,14 +1154,7 @@ function WebScannerSession({
         ) : null}
 
         {phase === "review" && reviewState ? (
-          <View
-            style={[
-              styles.panel,
-              {
-                paddingTop: insets.top + 12,
-                paddingBottom: insets.bottom + 16,
-              },
-            ]}>
+          <View style={styles.panel}>
             <View style={styles.headerRow}>
               <View style={styles.headerTextWrap}>
                 <Text style={styles.headerTitle}>Revisa tu recibo</Text>
@@ -1241,14 +1227,7 @@ function WebScannerSession({
         ) : null}
 
         {phase === "adjusting" ? (
-          <View
-            style={[
-              styles.panel,
-              {
-                paddingTop: insets.top + 12,
-                paddingBottom: insets.bottom + 12,
-              },
-            ]}>
+          <View style={styles.panel}>
             <View style={styles.headerRow}>
               <View style={styles.headerTextWrap}>
                 <Text style={styles.headerTitle}>Ajusta los bordes</Text>
@@ -1269,14 +1248,7 @@ function WebScannerSession({
         ) : null}
 
         {phase === "error" ? (
-          <View
-            style={[
-              styles.panel,
-              {
-                paddingTop: insets.top + 20,
-                paddingBottom: insets.bottom + 20,
-              },
-            ]}>
+          <View style={styles.panel}>
             <View style={styles.headerRow}>
               <View style={styles.headerTextWrap}>
                 <Text style={styles.headerTitle}>Escanear recibo</Text>
@@ -1336,6 +1308,7 @@ function WebScannerSession({
             </View>
           </View>
         ) : null}
+        </View>
       </View>
     </Modal>
   );
@@ -1349,6 +1322,21 @@ export function WebScannerModal(props: WebScannerModalProps) {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 16,
+    backgroundColor: "rgba(2, 6, 23, 0.78)",
+  },
+  shell: {
+    width: "100%",
+    maxWidth: 480,
+    flex: 1,
+    maxHeight: 640,
+    position: "relative",
+    overflow: "hidden",
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: "rgba(148, 163, 184, 0.18)",
     backgroundColor: "#05070d",
   },
   stageHost: {
@@ -1367,6 +1355,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 16,
+    paddingTop: 12,
   },
   iconButton: {
     width: 44,
@@ -1410,6 +1399,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 14,
     paddingHorizontal: 24,
+    paddingBottom: 16,
   },
   hintPill: {
     flexDirection: "row",
@@ -1472,6 +1462,8 @@ const styles = StyleSheet.create({
     zIndex: 20,
     backgroundColor: "#080b12",
     paddingHorizontal: 16,
+    paddingTop: 12,
+    paddingBottom: 16,
   },
   headerRow: {
     flexDirection: "row",
